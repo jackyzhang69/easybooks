@@ -823,9 +823,7 @@ fn run() -> Result<()> {
         let argument = argument.to_string_lossy();
         argument == "--password" || argument.starts_with("--password=")
     }) {
-        anyhow::bail!(
-            "unsupported option '--password'; use `easybooks login --credentials-stdin`"
-        );
+        anyhow::bail!("unsupported option '--password'; use `easybooks login --credentials-stdin`");
     }
     let cli = Cli::parse();
     let base_url_arg = cli.base_url;

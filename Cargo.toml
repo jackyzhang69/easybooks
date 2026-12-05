@@ -9,7 +9,7 @@ exclude = ["vendor/jz-plugin-lifecycle"]
 [workspace.package]
 edition = "2021"
 license = "MIT"
-version = "0.5.29"
+version = "0.5.30"
 authors = ["Jacky Zhang <jackyzhang1969@gmail.com>"]
 repository = "https://github.com/jackyzhang69/easybooks"
 

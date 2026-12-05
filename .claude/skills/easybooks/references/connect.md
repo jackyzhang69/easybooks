@@ -7,48 +7,45 @@
 - Never print or log the raw token. Prefer masked doctor/whoami output.
 - Do not create product-local durable token files.
 
-## Token delivery to the host agent (connect) — LOCKED 2026-08-24
+## Credential delivery to the host agent (connect)
 
-Same contract as every official plugin. The host agent performs connect **for** the human. **Never** tell the human to open a terminal and run login commands themselves. This block is the whole connect path; later steps must not replace it with a human-typed terminal prompt.
+Same contract as every official plugin. The host agent performs connect **for** the human. **Never** tell the human to open a terminal and run login commands themselves, and **never** tell them to go to the website first just to create a token.
 
 Accept input in this order:
 
-1. **File containing the token (preferred).** If the human provides a filesystem path (e.g. `~/Desktop/jacky-token.txt`) or an attached/readable file whose contents are a single `jz_…` value (optional surrounding whitespace/newline only):
-   - Read the file in the agent tool channel.
-   - Pipe the token to the product CLI via stdin only:
+1. **Local `.txt` file with email and password (recommended).** Ask the human to put their Portal email on line 1 and password on line 2 of a local `.txt` file (for example `~/Desktop/jacky-cred.txt`), then share the file path:
+   - Pipe it to the CLI on stdin:
 
 ```bash
-printf %s "$(cat -- "$TOKEN_FILE")" | "$EASYBOOKS_BIN" login --token-stdin [--base-url <BASE_URL>]
+"$EASYBOOKS_BIN" login --credentials-stdin [--force] [--base-url <BASE_URL>] < "$CRED_FILE"
 ```
 
-   - Do **not** put the token on argv, in chat echo, in logs, or in screenshots.
+   - Remind the user to delete that temporary `.txt` file after connecting (**never** delete user files automatically).
+   - Do **not** put passwords or tokens on argv, in chat echo, in logs, or in screenshots.
    - Confirm success with masked doctor/whoami only.
 
-2. **Plaintext token in chat (allowed, discouraged).** If the human pastes a raw `jz_…` into the conversation:
-   - **Warn once** in plain language: prefer a local file path next time so the secret is not retained in chat history; do **not** refuse.
-   - Proceed immediately: feed that value to `login --token-stdin` via a non-echoing agent-side pipe (temp file mode 0600 deleted after use is OK; never `echo TOKEN |` in a way that lands in shell history if avoidable).
-   - Do not repeat the raw token back in the reply.
-
-3. **Account credentials or new registration (no token yet).** If the human prefers to sign in with their Portal email and password, or needs to create a new account:
-   - **Sign in (`--credentials-stdin`):** pipe two lines (`email\npassword\n`) or JSON (`{"email":"...","password":"..."}`) via stdin to:
+2. **New account registration (`--register`).** If the human does not have a Portal account yet, pipe the two-line email/password `.txt` file (or stdin lines) to:
 
 ```bash
-printf '%s\n%s\n' "$EMAIL" "$PASSWORD" | "$EASYBOOKS_BIN" login --credentials-stdin [--force] [--base-url <BASE_URL>]
+"$EASYBOOKS_BIN" login --register [--base-url <BASE_URL>] < "$CRED_FILE"
 ```
 
-   - **Register a new account (`--register`):** pipe email and password via stdin to:
-
-```bash
-printf '%s\n%s\n' "$EMAIL" "$PASSWORD" | "$EASYBOOKS_BIN" login --register [--base-url <BASE_URL>]
-```
-
-     If the response returns `needs_email_confirmation`, tell the user to check their email for the confirmation link or code, then redeem it with `--confirm-stdin` (and complete sign-in with `--credentials-stdin` if needed):
+   - If the response returns `needs_email_confirmation`, tell the user to check their email for the confirmation link or code, then redeem it with `--confirm-stdin` (and complete sign-in with `--credentials-stdin` if needed):
 
 ```bash
 printf %s "$CONFIRM_LINK_OR_CODE" | "$EASYBOOKS_BIN" login --confirm-stdin [--base-url <BASE_URL>]
 ```
 
-   - **No token and no credentials yet.** Ask the human for a **file path** containing their `jz_` token, or their Portal email/password (or whether they want to register). Still do not ask them to run terminal commands.
+3. **Portal `jz_` token (`--token-stdin`).** If the human already has a Portal `jz_` token (file path preferred, e.g. `~/Desktop/jacky-token.txt`), pipe it via stdin:
+
+```bash
+printf %s "$(cat -- "$TOKEN_FILE")" | "$EASYBOOKS_BIN" login --token-stdin [--base-url <BASE_URL>]
+```
+
+4. **Direct plaintext credentials or token in chat (allowed, never refused).** If the human pastes email+password or a raw `jz_…` token directly into the conversation:
+   - **Warn once** in plain language that a local `.txt` file is safer next time so secrets are not retained in chat history; **never** refuse.
+   - Proceed immediately: feed the input to `login --credentials-stdin` (or `--register` / `--token-stdin`) via a non-echoing agent-side stdin pipe (temp file mode 0600 deleted after use is OK; never `echo` secrets in a way that lands in shell history if avoidable).
+   - Never echo the password or raw token back in the reply.
 
 Hard rules:
 
@@ -81,7 +78,7 @@ Two pieces are captured:
 
 ## How it works
 
-1. **Obtain the user's platform Portal token (`jz_`)** — but first check whether `~/.jackyzhang.app/token/user.json` already exists; if it does, skip this step entirely and never ask again. Do **not** send the user to the EasyBooks web app to mint an API key: retired `eb_live_` product keys are rejected by the CLI. Follow the token-delivery rules at the top of this skill (file path preferred, chat paste allowed with one warning). Confirm only the backend target. **If they don't specify, the default is `https://easybooks.jackyzhang.app` (PROD).** For test work pass `https://easybooks-test.jackyzhang.app`; for a LAN dev backend pass e.g. `http://192.168.1.69:8310`.
+1. **Obtain the user's Portal credentials (or `jz_` token)** — first check whether `~/.jackyzhang.app/token/user.json` already exists; if it does, skip this step entirely and never ask again. Do **not** send the user to the EasyBooks web app to mint an API key (retired `eb_live_` product keys are rejected by the CLI) and do **not** send them to the website just to create a token. Follow the credential-delivery rules at the top of this skill (a local `.txt` file with email on line 1 and password on line 2 piped on stdin is recommended; `--register` / `--confirm-stdin` for new accounts; `--token-stdin` for an existing `jz_` token; direct chat paste allowed with one warning). Confirm only the backend target. **If they don't specify, the default is `https://easybooks.jackyzhang.app` (PROD).** For test work pass `https://easybooks-test.jackyzhang.app`; for a LAN dev backend pass e.g. `http://192.168.1.69:8310`.
 2. **Resolve the bundled `easybooks` binary** — defer to `the easybooks router/SKILL.md` (prefer `$EASYBOOKS_BIN`, then `~/.jackyzhang.app/plugins/easybooks/current/bin/<platform>/easybooks`; PATH last). Set `$EASYBOOKS_BIN` in the shell once; every subsequent command in every EasyBooks skill uses that exact path, not an ambient `PATH` lookup.
 3. **Plugin cache freshness self-check (mandatory):**
 
@@ -110,10 +107,10 @@ Two pieces are captured:
 
    This check is cheap (single local filesystem scan; no network IO because of `--no-fetch`) and saves the user from chasing already-fixed bugs across the rest of the session. Do not skip it.
 
-4. The host agent runs login. Follow **Token delivery** above. File preferred for a token (`--token-stdin`), or use `--credentials-stdin` / `--register` / `--confirm-stdin` for account-based connect:
+4. The host agent runs login. Follow **Credential delivery** above. Recommended: email + password `.txt` file piped via `--credentials-stdin` (or `--register` / `--confirm-stdin` for new accounts, or `--token-stdin` for an existing `jz_` token):
 
    ```sh
-   printf %s "$(cat -- "$TOKEN_FILE")" | "$EASYBOOKS_BIN" login --token-stdin [--base-url <BASE_URL>]
+   "$EASYBOOKS_BIN" login --credentials-stdin [--base-url <BASE_URL>] < "$CRED_FILE"
    ```
 
    - Do not tell the user to run this in their own terminal. Do not use `--token` or `--password` on argv. The agent pipes stdin.
@@ -131,7 +128,7 @@ Two pieces are captured:
 ## Token rules — never break
 
 - **Never log the token value.** Show only masked identifiers in any output you give the user, including the example `login` command.
-- **Never write the key into any file other than the CLI's own `config.json`.** That file is what `login --token-stdin` writes; do not write your own copy elsewhere.
+- **Never write the key or password into any file other than the CLI's own `config.json`.** That file is what `login` writes; do not write your own copy elsewhere. (And remind the user to delete any temporary `.txt` file they created.)
 - **Never embed the token into prompts, tool descriptions, or example commands** you generate. Always use a masked placeholder when you show example commands.
 - The token is the user's personal platform credential, shared across every official Jacky plugin. If exposed, the user must revoke and reissue it in Portal — revoking it affects every plugin, so say so plainly.
 

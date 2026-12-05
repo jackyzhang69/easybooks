@@ -53,7 +53,7 @@ impl Config {
 
         if auth::read_durable_token()?.is_none() {
             bail!(
-                "not logged in: run 'easybooks login --token-stdin' with a portal owner token (jz_). Shared slot: ~/.jackyzhang.app/token/user.json"
+                "not logged in: run 'easybooks login --credentials-stdin' (or '--register' / '--token-stdin') via stdin. Shared slot: ~/.jackyzhang.app/token/user.json"
             );
         }
 

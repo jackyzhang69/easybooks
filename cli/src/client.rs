@@ -147,7 +147,7 @@ fn accountd_get_json(accountd_base: &str, url: &str) -> Result<Value> {
 fn map_auth_error(error: AuthError) -> anyhow::Error {
     match error {
         AuthError::NotConnected => anyhow::anyhow!(
-            "not logged in: run 'easybooks login --token-stdin' with a portal owner token (jz_). Shared slot: ~/.jackyzhang.app/token/user.json"
+            "not logged in: run 'easybooks login --credentials-stdin' (or '--register' / '--token-stdin') via stdin. Shared slot: ~/.jackyzhang.app/token/user.json"
         ),
         AuthError::Unauthorized => anyhow::anyhow!(
             "token rejected; re-run easybooks login --token-stdin with a valid portal owner token (jz_)"

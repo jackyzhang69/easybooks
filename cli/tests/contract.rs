@@ -1489,7 +1489,9 @@ fn login_confirm_stdin_redeems_confirmation_token() {
         .env("JACKYZHANG_APP_HOME", home.path().join(".jackyzhang.app"))
         .env("EASYBOOKS_ACCOUNTD_URL", accountd.url())
         .args(["login", "--confirm-stdin"])
-        .write_stdin("https://account.jackyzhang.app/auth/confirm?token_hash=hash_abc123&type=signup\n")
+        .write_stdin(
+            "https://account.jackyzhang.app/auth/confirm?token_hash=hash_abc123&type=signup\n",
+        )
         .assert()
         .success()
         .stdout(predicate::str::contains(r#""kind": "email_confirmed""#));

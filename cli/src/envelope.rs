@@ -25,7 +25,7 @@ fn portal_connection_need() -> AgentNeed {
     AgentNeed {
         id: "portal_connected".into(),
         kind: "product_capability".into(),
-        instruction: "Follow the EasyBooks connect contract: reuse a governed credential when available, otherwise obtain the human sign-in input, run login with token on stdin, then re-invoke the exact continuation.".into(),
+        instruction: "Follow the EasyBooks connect contract: reuse a governed shared credential when available, otherwise sign in or register with email and password (--credentials-stdin or --register) or provide a Portal token (--token-stdin) on stdin, then re-invoke the exact continuation.".into(),
         protected_channel: None,
         obtain: vec!["agent_follow_product_connect_contract".into()],
         accepts_multiple: false,

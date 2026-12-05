@@ -7,28 +7,30 @@
 - Do not create product-local durable token files.
 - `$EASYBOOKS_API_KEY` and other env token overrides are **not supported** — the CLI reads the shared slot only.
 
-## Token delivery to the host agent (connect) — LOCKED 2026-08-14
+## Credential delivery to the host agent (connect)
 
-The host agent performs connect **for** the human. **Never** tell the human to open a terminal and run login commands themselves.
+The host agent performs connect **for** the human. **Never** tell the human to open a terminal and run login commands themselves, and **never** tell them to go to the website first just to create a token.
 
 Accept input in this order:
 
-1. **File containing the token (preferred).** If the human provides a filesystem path (e.g. `~/Desktop/jacky-token.txt`) or an attached/readable file whose contents are a single `jz_…` value (optional surrounding whitespace/newline only):
-   - Read the file in the agent tool channel.
-   - Pipe the token to the product CLI via stdin only: `login --token-stdin` (or the product's equivalent).
-   - Do **not** put the token on argv, in chat echo, in logs, or in screenshots.
+1. **Local `.txt` file with email and password (recommended).** Ask the human to put their Portal email on line 1 and password on line 2 of a local `.txt` file (e.g. `~/Desktop/jacky-cred.txt`), then share the path:
+   - Pipe it to the CLI on stdin: `login --credentials-stdin < "$CRED_FILE"`.
+   - Remind the user to delete that temporary `.txt` file after connecting (**never** delete user files automatically).
+   - Do **not** put passwords or tokens on argv, in chat echo, in logs, or in screenshots.
    - Confirm success with masked doctor/whoami only.
 
-2. **Plaintext token in chat (allowed, discouraged).** If the human pastes a raw `jz_…` into the conversation:
-   - **Warn once** in plain language: prefer a local file path next time so the secret is not retained in chat history; do **not** refuse.
-   - Proceed immediately: feed that value to `login --token-stdin` via a non-echoing agent-side pipe (temp file mode 0600 deleted after use is OK; never `echo TOKEN |` in a way that lands in shell history if avoidable).
-   - Do not repeat the raw token back in the reply.
+2. **New account registration (`--register`).** If the human does not have a Portal account yet, pipe the two-line email/password `.txt` file (or stdin lines) to `login --register`. If `needs_email_confirmation` is returned, ask the user for the confirmation link or code from their email and redeem it with `login --confirm-stdin`.
 
-3. **No token yet.** Ask the human to send either a **file path** (best) or paste the token. Still do not ask them to run terminal commands.
+3. **Portal `jz_` token (`--token-stdin`).** If the human already has a Portal `jz_` token (file path preferred), pipe it via stdin to `login --token-stdin`.
+
+4. **Direct plaintext credentials or token in chat (allowed, never refused).** If the human pastes email+password or a raw `jz_…` token into the conversation:
+   - **Warn once** in plain language that a local `.txt` file is safer next time so secrets are not retained in chat history; **never** refuse.
+   - Proceed immediately: feed the input to `login --credentials-stdin` (or `--register` / `--token-stdin`) via a non-echoing agent-side stdin pipe (temp file mode 0600 deleted after use is OK; never `echo` secrets in a way that lands in shell history if avoidable).
+   - Never echo the password or raw token back in the reply.
 
 Hard rules:
 
-- `--token <value>` / argv secrets remain **forbidden** for the CLI.
+- `--token <value>` and `--password <value>` / argv secrets remain **forbidden** for the CLI.
 - Agent may read a user-supplied path and stdin-feed the CLI; that is the supported file path.
 - After any successful connect, other plugins must not re-prompt when `user.json` is present.
 
@@ -42,7 +44,7 @@ Human → Jacky product inbox. Bound `plugin_id=easybooks`.
 1. Draft in plain language. Show the user title + description before send.
 2. Require explicit confirmation. Only then call the CLI with `--user-confirmed`.
 3. Never put tokens, keys, bank data, receipts, PDFs, or customer PII in the payload.
-4. Requires platform `jz_` in the shared user slot via `easybooks login --token-stdin`.
+4. Requires a connected platform credential in the shared user slot via `easybooks login --credentials-stdin` (or `--register` / `--token-stdin`).
 
 ## Delivery outcomes
 
