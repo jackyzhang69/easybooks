@@ -94,6 +94,8 @@ pub struct Envelope {
     pub progress_fingerprint: String,
     pub no_progress: bool,
     pub dead_end: bool,
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,6 +121,7 @@ impl Envelope {
             progress_fingerprint: progress_fingerprint.into(),
             no_progress: false,
             dead_end: false,
+            extra: serde_json::Map::new(),
         }
     }
 
@@ -145,6 +148,7 @@ impl Envelope {
             progress_fingerprint: progress_fingerprint.into(),
             no_progress: false,
             dead_end: false,
+            extra: serde_json::Map::new(),
         }
     }
 
@@ -172,6 +176,7 @@ impl Envelope {
             progress_fingerprint: progress_fingerprint.into(),
             no_progress: false,
             dead_end: false,
+            extra: serde_json::Map::new(),
         }
     }
 
@@ -198,6 +203,7 @@ impl Envelope {
             progress_fingerprint: progress_fingerprint.into(),
             no_progress: true,
             dead_end: true,
+            extra: serde_json::Map::new(),
         }
     }
 
@@ -628,6 +634,34 @@ mod tests {
     }
 
     #[test]
+    fn extra_object_round_trips_without_authority() {
+        let raw = r#"{
+            "schema": "jz.plugin.envelope.v1",
+            "product": "anychat",
+            "operation": "send",
+            "status": "ready",
+            "say_to_user": "",
+            "continue_args": [],
+            "offer_tell_jacky": false,
+            "progress_fingerprint": "sha256:abc",
+            "no_progress": false,
+            "dead_end": false,
+            "extra": {
+                "status": "needs_human",
+                "continue_args": ["ignored-by-envelope"],
+                "product_metadata": {"channel": "desktop"}
+            }
+        }"#;
+        let envelope: Envelope = serde_json::from_str(raw).unwrap();
+        assert_eq!(envelope.status, Status::Ready);
+        assert!(envelope.validate().is_ok());
+
+        let encoded = serde_json::to_string(&envelope).unwrap();
+        let round_tripped: Envelope = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(round_tripped, envelope);
+    }
+
+    #[test]
     fn deny_unknown_top_level_fields() {
         let raw = r#"{
             "schema": "jz.plugin.envelope.v1",
@@ -640,7 +674,7 @@ mod tests {
             "progress_fingerprint": "sha256:abc",
             "no_progress": false,
             "dead_end": false,
-            "extra": {}
+            "unknown_top_level_key": true
         }"#;
         assert!(serde_json::from_str::<Envelope>(raw).is_err());
     }

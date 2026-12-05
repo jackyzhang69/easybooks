@@ -154,10 +154,7 @@ fn validate_actor_kind_pair(row: &Row, violations: &mut Vec<Violation>) {
         (Actor::Machine, Kind::Human(_)) => {
             violations.push(viol(
                 "actor-kind-mismatch",
-                format!(
-                    "row {} actor=machine requires a machine kind",
-                    row.step_id
-                ),
+                format!("row {} actor=machine requires a machine kind", row.step_id),
             ));
         }
         (Actor::Human, Kind::Machine(_)) => {
@@ -214,10 +211,7 @@ fn validate_ready_machine(rows: &[Row], violations: &mut Vec<Violation>) {
         if row.actor == Actor::Human {
             violations.push(viol(
                 "ready-machine-human-row",
-                format!(
-                    "ready_machine forbids human row at step {}",
-                    row.step_id
-                ),
+                format!("ready_machine forbids human row at step {}", row.step_id),
             ));
         }
         if row.say_to_user_present {

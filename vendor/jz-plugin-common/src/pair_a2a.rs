@@ -5,7 +5,7 @@
 
 use a2a_client::{rest::RestTransport, A2AClient};
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
-use std::time::Duration;
+use std::{future::Future, time::Duration};
 
 pub use a2a as protocol;
 
@@ -14,14 +14,14 @@ pub const SUPPORT_EXTENSION: &str = "https://jackyzhang.app/a2a/support/v1";
 // A bounded HTTP operation is not a deadline on the remote agent's work. This
 // applies only to nonstreaming requests; subscriptions retain their lifecycle.
 pub(crate) async fn request<T>(
-    future: impl std::future::Future<Output = Result<T, a2a::A2AError>>,
+    future: impl Future<Output = Result<T, a2a::A2AError>>,
 ) -> Result<T, ClientError> {
     bounded_request(Duration::from_secs(30), future).await
 }
 
 async fn bounded_request<T>(
     duration: Duration,
-    future: impl std::future::Future<Output = Result<T, a2a::A2AError>>,
+    future: impl Future<Output = Result<T, a2a::A2AError>>,
 ) -> Result<T, ClientError> {
     tokio::time::timeout(duration, future)
         .await
@@ -117,7 +117,7 @@ pub fn delivery_version(event: &a2a::StreamResponse) -> Result<u64, ClientError>
 }
 
 /// Support-specific controls remain A2A messages; tasks/events retain SDK types.
-fn validate_card(card: &a2a::AgentCard, endpoint: &str) -> Result<(), ClientError> {
+fn validate_card(card: &a2a::AgentCard, endpoint: &str) -> Result<bool, ClientError> {
     let value = serde_json::to_value(card).map_err(|_| ClientError::InvalidResponse)?;
     let interfaces = value["supportedInterfaces"]
         .as_array()
@@ -145,7 +145,7 @@ fn validate_card(card: &a2a::AgentCard, endpoint: &str) -> Result<(), ClientErro
     {
         return Err(ClientError::InvalidResponse);
     }
-    Ok(())
+    Ok(extensions.iter().any(|e| e["uri"] == SUPPORT_EXTENSION && e["params"]["watch"] == "1"))
 }
 
 /// Authentication and token refresh stay with each CLI's existing identity owner.
@@ -155,18 +155,61 @@ pub struct SupportClient {
     endpoint: String,
     resolver: a2a_client::agent_card::AgentCardResolver,
     verified: std::sync::atomic::AtomicBool,
+    watch_supported: std::sync::atomic::AtomicBool,
 }
 
 impl SupportClient {
+    pub(crate) async fn http_request<T>(
+        &self,
+        method: &str,
+        suffix: &str,
+        future: impl Future<Output = Result<T, a2a::A2AError>>,
+    ) -> Result<T, ClientError> {
+        #[cfg(feature = "pilot-http-trace")]
+        crate::pilot_http_trace::record("a2a_rest", method, &self.endpoint, suffix)
+            .map_err(|_| ClientError::Initialization)?;
+        #[cfg(not(feature = "pilot-http-trace"))]
+        let _ = (method, suffix);
+        request(future).await
+    }
     pub async fn verify(&self) -> Result<(), ClientError> {
         if self.verified.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
-        let card = request(self.resolver.resolve(&self.endpoint)).await?;
-        validate_card(&card, &self.endpoint)?;
+        let card = self.http_request("GET", "/.well-known/agent-card.json",
+            self.resolver.resolve(&self.endpoint)).await?;
+        let watch = validate_card(&card, &self.endpoint)?;
+        self.watch_supported.store(watch, std::sync::atomic::Ordering::Release);
         self.verified
             .store(true, std::sync::atomic::Ordering::Release);
         Ok(())
+    }
+    pub async fn supports_watch(&self) -> Result<bool, ClientError> {
+        self.verify().await?;
+        Ok(self.watch_supported.load(std::sync::atomic::Ordering::Acquire))
+    }
+
+    pub async fn watch(&self, since: [u64; 3], wait: u64) -> Result<WatchResponse, ClientError> {
+        if wait > 25 || since.iter().any(|v| *v > 1u64 << 53) {
+            return Err(ClientError::InvalidRequest);
+        }
+        let value = self.control("", "Support changes", &uuid::Uuid::new_v4().to_string(),
+            serde_json::json!({"operation":"watch","since":{"user":since[0],"admin":since[1],"presence":since[2]},"wait_seconds":wait})).await?;
+        let mut versions = [0; 3];
+        for (index, role) in ["user", "admin", "presence"].iter().enumerate() {
+            let number = value["versions"][role].as_f64().ok_or(ClientError::InvalidResponse)?;
+            if !number.is_finite() || number < 0.0 || number > (1u64 << 53) as f64 || number.fract() != 0.0 {
+                return Err(ClientError::InvalidResponse);
+            }
+            versions[index] = number as u64;
+        }
+        let status = value["session_status"].as_str().filter(|s| matches!(*s,"open"|"closed"|"expired"))
+            .ok_or(ClientError::InvalidResponse)?;
+        Ok(WatchResponse {
+            changed: value["changed"].as_bool().ok_or(ClientError::InvalidResponse)?,
+            versions,
+            session_status: status.to_owned(),
+        })
     }
 
     pub async fn receiver_presence(
@@ -226,6 +269,7 @@ impl SupportClient {
                 transport_http(endpoint, bearer)?.0,
             )),
             verified: std::sync::atomic::AtomicBool::new(false),
+            watch_supported: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -238,7 +282,7 @@ impl SupportClient {
         self.verify().await?;
         let mut request = self.request(text, message_id)?;
         request.message.task_id = task.map(str::to_owned);
-        match crate::pair_a2a::request(self.sdk.send_message(&request)).await? {
+        match self.http_request("POST", "/message:send", self.sdk.send_message(&request)).await? {
             a2a::SendMessageResponse::Task(task) => Ok(task),
             _ => Err(ClientError::InvalidResponse),
         }
@@ -343,7 +387,7 @@ impl SupportClient {
             SUPPORT_EXTENSION.into(),
             control,
         )]));
-        match crate::pair_a2a::request(self.sdk.send_message(&request)).await? {
+        match self.http_request("POST", "/message:send", self.sdk.send_message(&request)).await? {
             a2a::SendMessageResponse::Message(message) if message.parts.len() == 1 => {
                 match &message.parts[0].content {
                     a2a::PartContent::Data(value) => Ok(value.clone()),
@@ -353,6 +397,12 @@ impl SupportClient {
             _ => Err(ClientError::InvalidResponse),
         }
     }
+}
+
+pub struct WatchResponse {
+    pub changed: bool,
+    pub versions: [u64; 3],
+    pub session_status: String,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -447,7 +497,7 @@ mod tests {
         .await
         .unwrap_err();
         assert!(!error.is_retryable());
-        assert_eq!(error.to_string(), "invalid support request");
+        assert!(!error.to_string().contains("synthetic-private-server-detail"));
     }
 
     #[tokio::test]

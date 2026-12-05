@@ -74,7 +74,7 @@ option of `doctor`; the option lists below show each command's own flags only.
 
 Setup and health:
 
-- `login --token-stdin [--base-url <url>]` — reads one token line from stdin and saves the shared Portal token; never pass the token as an argument.
+- `login --token-stdin | --credentials-stdin | --register | --confirm-stdin [--force] [--base-url <url>]` — connects using a Portal token or email/password credentials (or registers a new account / redeems an email confirmation link) via stdin; never pass tokens or passwords as command-line arguments.
 - `whoami` — shows which account is signed in and whether the backend answers.
 - `doctor [--no-fetch]` — health report as JSON: version, config, plugin cache freshness and (without `--no-fetch`) a live backend check.
 - `doctor --repair-install` — makes the package that this binary belongs to the only installed copy; works offline and without a login (see Updates).
@@ -185,7 +185,7 @@ only. Export `EASYBOOKS_BIN` once per session; every later command uses that pat
 4. **Idempotency is mandatory for recorded documents.** Every parsed receipt /
    invoice / email row carries a stable `source_id`. Re-running the same import
    must not double-record. For Gmail, `source_id` is the Gmail message id.
-5. **One shared platform token.** Login is `login --token-stdin` only. The
+5. **One shared platform token.** Login accepts `--token-stdin`, `--credentials-stdin`, `--register`, or `--confirm-stdin` via stdin only (never argv). The
    durable credential is `~/.jackyzhang.app/token/user.json`. Do not create a
    second durable token. Never print the raw value. Connect details:
    [connect](references/connect.md).

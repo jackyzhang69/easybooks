@@ -741,12 +741,12 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
         let header = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .encode(r#"{"alg":"ES256","typ":"JWT"}"#);
-        let exp = SystemTime::now()
+        let iat = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
-            .as_secs_f64()
-            + 120.0;
-        let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","exp":{exp}}}"#);
+            .as_secs_f64();
+        let exp = iat + 120.0;
+        let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","iat":{iat},"exp":{exp}}}"#);
         let body = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload);
         format!("{header}.{body}.signature")
     }

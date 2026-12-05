@@ -76,6 +76,36 @@ pub fn submit(
     accountd_base: &str,
     draft: FeedbackDraft,
 ) -> Result<FeedbackOutcome, TellJackyError> {
+    submit_via(identity, accountd_base, draft, |url, body| {
+        auth::post_product_json(identity, accountd_base, url, body)
+    })
+}
+
+/// [`submit`] for a device-proof audience: the post carries `Authorization: DPoP`
+/// and a per-request proof. A refusal such as `device_unapproved` becomes the
+/// local-mirror reason; callers that want a readable seat message bind first.
+#[cfg(feature = "device-proof")]
+pub fn submit_with_device(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+    key: &crate::device_proof::DeviceKey,
+    draft: FeedbackDraft,
+) -> Result<FeedbackOutcome, TellJackyError> {
+    submit_via(identity, accountd_base, draft, |url, body| {
+        crate::device_proof::send(identity, accountd_base, key, "POST", url, Some(body))
+            .map_err(crate::device_proof::into_auth_error)
+    })
+}
+
+fn submit_via<F>(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+    draft: FeedbackDraft,
+    post: F,
+) -> Result<FeedbackOutcome, TellJackyError>
+where
+    F: Fn(&str, &Value) -> Result<crate::http::Response<Value>, AuthError>,
+{
     let base = accountd_base.trim_end_matches('/');
     let path = format!("/v1/products/{}/feedback", identity.plugin_id);
     let url = format!("{base}{path}");
@@ -99,7 +129,7 @@ pub fn submit(
         body["url"] = json!(url);
     }
 
-    match auth::post_product_json(identity, accountd_base, &url, &body) {
+    match post(&url, &body) {
         Ok(response) => {
             let id = response
                 .body
@@ -217,8 +247,9 @@ mod tests {
         use base64::engine::general_purpose::URL_SAFE_NO_PAD;
         use base64::Engine as _;
         let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"ES256","typ":"JWT"}"#);
-        let exp = chrono::Utc::now().timestamp() + 120;
-        let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","exp":{exp}}}"#);
+        let iat = chrono::Utc::now().timestamp();
+        let exp = iat + 120;
+        let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","iat":{iat},"exp":{exp}}}"#);
         let body = URL_SAFE_NO_PAD.encode(payload);
         format!("{header}.{body}.sig")
     }

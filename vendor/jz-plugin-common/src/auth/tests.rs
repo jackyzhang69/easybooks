@@ -9,7 +9,6 @@ use crate::tell_jacky::{submit, FeedbackDraft, FeedbackOutcome, FeedbackType};
 use crate::test_env;
 use base64::Engine as _;
 use serde_json::json;
-use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const IDENTITY: PluginIdentity = PluginIdentity {
@@ -26,15 +25,17 @@ const ANYDOC: PluginIdentity = PluginIdentity {
     product_scopes: &["read", "write"],
 };
 
-fn make_test_jwt(aud: &str, issuer: &str, exp_offset_secs: i64) -> String {
+fn make_test_jwt(aud: &str, issuer: &str, lifetime_secs: i64) -> String {
     let header =
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(r#"{"alg":"ES256","typ":"JWT"}"#);
-    let exp = SystemTime::now()
+    let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
-        .as_secs_f64()
-        + exp_offset_secs as f64;
-    let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","exp":{exp}}}"#);
+        .as_secs_f64();
+    // Place the window far in the past so host wall-clock cannot decide acceptance.
+    let iat = now - 10_000.0;
+    let exp = iat + lifetime_secs as f64;
+    let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","iat":{iat},"exp":{exp}}}"#);
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload);
     format!("{header}.{body}.signature")
 }
@@ -121,10 +122,10 @@ fn malformed_jwt() {
 }
 
 #[test]
-fn expired_jwt() {
+fn rejects_jwt_without_iat_or_with_invalid_lifetime() {
     test_env::with_home("jz_test_exchange", |_tmp, mut server| {
         let issuer = server.url();
-        let jwt = make_test_jwt("anychat", &issuer, -30);
+        let jwt = make_test_jwt("anychat", &issuer, 0);
         let mock = server
             .mock("POST", "/v1/token/exchange")
             .with_status(200)
@@ -137,12 +138,12 @@ fn expired_jwt() {
 }
 
 #[test]
-fn exchange_tolerates_small_issuer_clock_lead_but_rejects_excessive_lifetime() {
+fn exchange_accepts_policy_lifetime_even_when_wall_clock_says_expired() {
     test_env::with_home("jz_clock_skew", |_tmp, mut server| {
         let issuer = server.url();
-        for (remaining, accepted) in [(315, true), (360, false), (-1, false)] {
+        for (lifetime, accepted) in [(300, true), (315, false), (360, false), (0, false)] {
             clear_exchange_cache_for_tests();
-            let jwt = make_test_jwt("anychat", &issuer, remaining);
+            let jwt = make_test_jwt("anychat", &issuer, lifetime);
             let mock = server
                 .mock("POST", "/v1/token/exchange")
                 .with_status(200)
@@ -150,7 +151,7 @@ fn exchange_tolerates_small_issuer_clock_lead_but_rejects_excessive_lifetime() {
                 .expect(1)
                 .create();
             let result = exchange(&IDENTITY, &issuer);
-            assert_eq!(result.is_ok(), accepted, "remaining={remaining}");
+            assert_eq!(result.is_ok(), accepted, "lifetime={lifetime}");
             if !accepted {
                 assert!(matches!(result, Err(AuthError::Malformed)));
             }
@@ -172,10 +173,9 @@ fn not_connected_without_slot() {
 }
 
 #[test]
-fn short_ttl_jwt_is_not_served_from_cache_after_expiry() {
+fn short_ttl_jwt_is_not_served_from_cache_after_refresh_deadline() {
     test_env::with_home("jz_cache_ttl", |_tmp, mut server| {
         let issuer = server.url();
-        // exp = now+40s with 30s skew → refresh_at ≈ +10s, so the entry is cached.
         let short = make_test_jwt("anychat", &issuer, 40);
         let fresh = make_test_jwt("anychat", &issuer, 120);
         let first_hit = server
@@ -190,8 +190,6 @@ fn short_ttl_jwt_is_not_served_from_cache_after_expiry() {
 
         let cached = exchange(&IDENTITY, &issuer).unwrap();
         assert_eq!(cached.token, short);
-        // mockito always serves the earliest matching mock; retire it so the
-        // post-expiry exchange can only be satisfied by the fresh mock.
         first_hit.remove();
         let second_hit = server
             .mock("POST", "/v1/token/exchange")
@@ -207,9 +205,8 @@ fn short_ttl_jwt_is_not_served_from_cache_after_expiry() {
             &issuer,
             &durable,
             "anychat",
-            Instant::now() + Duration::from_secs(120),
+            Instant::now() - Duration::from_secs(1),
         );
-        thread::sleep(Duration::from_secs(41));
 
         let second = exchange(&IDENTITY, &issuer).unwrap();
         second_hit.assert();

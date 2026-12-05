@@ -2,8 +2,74 @@ use crate::client::ApiClient;
 use crate::config::{self, Config};
 use crate::output;
 use anyhow::{bail, Context, Result};
+use jz_plugin_common::connect::{connect_from_str, ConnectMode, ConnectOptions, ConnectOutcome};
 use serde_json::json;
 use std::io::{self, IsTerminal, Read, Write};
+
+pub struct LoginRequest {
+    pub token_stdin: bool,
+    pub credentials_stdin: bool,
+    pub register: bool,
+    pub confirm_stdin: bool,
+    pub force: bool,
+    pub base_url: Option<String>,
+}
+
+pub fn login(req: LoginRequest) -> Result<()> {
+    if !req.token_stdin && !req.credentials_stdin && !req.register && !req.confirm_stdin {
+        bail!("login requires --token-stdin");
+    }
+    if req.token_stdin && (req.credentials_stdin || req.register || req.confirm_stdin) {
+        bail!("--token-stdin cannot be combined with --credentials-stdin, --register, or --confirm-stdin");
+    }
+    if req.confirm_stdin && (req.credentials_stdin || req.register) {
+        bail!("--confirm-stdin cannot be combined with --credentials-stdin or --register");
+    }
+
+    if req.token_stdin {
+        return login_from_stdin(true, req.base_url);
+    }
+
+    let mode = if req.confirm_stdin {
+        ConnectMode::Confirm
+    } else if req.register {
+        ConnectMode::Register
+    } else {
+        ConnectMode::Login
+    };
+
+    let raw = read_connect_stdin()?;
+    let accountd_base = config::resolve_accountd_url();
+    let base_url = config::resolve_base_url(req.base_url, None);
+    let opts = ConnectOptions {
+        accountd_base,
+        force: req.force,
+    };
+    let outcome = connect_from_str(&raw, mode, &opts).map_err(|err| anyhow::anyhow!("{err}"))?;
+    if matches!(
+        outcome,
+        ConnectOutcome::Connected { .. } | ConnectOutcome::AlreadyConfigured { .. }
+    ) {
+        config::save_config(None, &base_url)?;
+    }
+    let mut payload = serde_json::to_value(&outcome)?;
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("base_url".into(), json!(base_url));
+    }
+    output::print_json(&payload)
+}
+
+fn read_connect_stdin() -> Result<String> {
+    let mut bytes = Vec::new();
+    io::stdin()
+        .take(8193)
+        .read_to_end(&mut bytes)
+        .context("reading connect input from standard input")?;
+    if bytes.len() > 8192 {
+        bail!("connect input exceeds the safety limit");
+    }
+    String::from_utf8(bytes).context("connect input must be UTF-8")
+}
 
 /// `easybooks login --token-stdin [--base-url <url>]`
 ///

@@ -13,13 +13,10 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use thiserror::Error;
 
 const MAX_EXCHANGED_TOKEN_TTL: f64 = 300.0;
-// The issuer's clock can be slightly ahead of the host. This tolerance applies
-// only to the upper sanity bound, never to expiry or the cache lifetime.
-const EXCHANGE_CLOCK_SKEW: f64 = 30.0;
 const EXCHANGE_REFRESH_SKEW: Duration = Duration::from_secs(30);
 const EXCHANGE_TIMEOUT: Duration = Duration::from_secs(30);
 const ALLOWED_JWT_ALGS: [&str; 2] = ["RS256", "ES256"];
@@ -340,35 +337,36 @@ fn validate_product_jwt(token: &str, expected_aud: &str, issuer: &str) -> Result
     if claims.aud.as_deref() != Some(expected_aud) {
         return Err(AuthError::WrongAudience);
     }
-    if claims.iss.as_deref() != Some(issuer) {
+    let claim_iss = claims
+        .iss
+        .as_deref()
+        .map(|value| value.trim_end_matches('/'))
+        .ok_or(AuthError::Malformed)?;
+    if claim_iss != issuer.trim_end_matches('/') {
         return Err(AuthError::Malformed);
     }
-    let remaining = jwt_remaining_secs(token)?;
-    if remaining <= 0.0 {
-        return Err(AuthError::Malformed);
-    }
-    if remaining > MAX_EXCHANGED_TOKEN_TTL + EXCHANGE_CLOCK_SKEW {
+    // Lifetime is judged from the token's own iat/exp window so host wall-clock
+    // skew cannot reject a freshly minted, policy-compliant exchange.
+    let lifetime = jwt_claim_lifetime_secs(&claims)?;
+    if lifetime <= 0.0 || lifetime > MAX_EXCHANGED_TOKEN_TTL {
         return Err(AuthError::Malformed);
     }
     Ok(())
 }
 
-fn jwt_remaining_secs(token: &str) -> Result<f64, AuthError> {
+fn jwt_claim_lifetime_secs(claims: &JwtClaims) -> Result<f64, AuthError> {
+    let iat = claims.iat.ok_or(AuthError::Malformed)?;
+    let exp = claims.exp.ok_or(AuthError::Malformed)?;
+    Ok(exp - iat)
+}
+
+fn compute_refresh_at(token: &str, expires_in: Option<f64>) -> Result<Option<Instant>, AuthError> {
     let parts: Vec<&str> = token.split('.').collect();
     if parts.len() != 3 {
         return Err(AuthError::Malformed);
     }
     let claims: JwtClaims = decode_json_part(parts[1]).map_err(|_| AuthError::Malformed)?;
-    let exp = claims.exp.ok_or(AuthError::Malformed)?;
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| AuthError::Malformed)?
-        .as_secs_f64();
-    Ok(exp - now)
-}
-
-fn compute_refresh_at(token: &str, expires_in: Option<f64>) -> Result<Option<Instant>, AuthError> {
-    let claim_ttl = jwt_remaining_secs(token)?;
+    let claim_ttl = jwt_claim_lifetime_secs(&claims)?;
     let ttl = match expires_in {
         Some(metadata) if metadata.is_finite() && metadata > 0.0 => metadata.min(claim_ttl),
         _ => claim_ttl,
@@ -392,6 +390,7 @@ struct JwtClaims {
     aud: Option<String>,
     iss: Option<String>,
     exp: Option<f64>,
+    iat: Option<f64>,
 }
 
 fn decode_json_part<T: for<'de> Deserialize<'de>>(part: &str) -> Result<T, ()> {
@@ -409,9 +408,6 @@ fn get_valid_cached(accountd_base: &str, durable: &str, aud: &str) -> Option<Str
     if Instant::now() >= cached.refresh_at {
         return None;
     }
-    jwt_remaining_secs(&cached.token)
-        .ok()
-        .filter(|ttl| *ttl > 0.0)?;
     Some(cached.token.clone())
 }
 

@@ -28,12 +28,12 @@ fn test_product_jwt(aud: &str, issuer: &str) -> String {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use base64::Engine as _;
     let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"ES256","typ":"JWT"}"#);
-    let exp = std::time::SystemTime::now()
+    let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
-        .as_secs()
-        + 300;
-    let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","exp":{exp}}}"#);
+        .as_secs();
+    let exp = now + 300;
+    let payload = format!(r#"{{"aud":"{aud}","iss":"{issuer}","iat":{now},"exp":{exp}}}"#);
     format!("{}.{}.sig", header, URL_SAFE_NO_PAD.encode(payload))
 }
 
@@ -1342,4 +1342,157 @@ fn doctor_backend_failure_reports_error_and_probe_step() {
         [("backend_probe".to_string(), "failed".to_string())]
     );
     assert_eq!(props["steps"][0]["error_code"], "backend_error");
+}
+
+#[test]
+fn login_rejects_password_argument() {
+    for arguments in [
+        vec!["login", "--password", "super_secret_pw_123"],
+        vec!["login", "--password=super_secret_pw_123"],
+    ] {
+        let home = tempfile::tempdir().expect("tempdir");
+        easybooks()
+            .env("HOME", home.path())
+            .env("JACKYZHANG_APP_HOME", home.path().join(".jackyzhang.app"))
+            .args(arguments)
+            .assert()
+            .failure()
+            .stdout(predicate::str::contains("super_secret_pw_123").not())
+            .stderr(predicate::str::contains("super_secret_pw_123").not());
+    }
+}
+
+#[test]
+fn login_without_stdin_flags_preserves_error() {
+    let home = tempfile::tempdir().expect("tempdir");
+    easybooks()
+        .env("HOME", home.path())
+        .env("JACKYZHANG_APP_HOME", home.path().join(".jackyzhang.app"))
+        .args(["login"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("login requires --token-stdin"));
+}
+
+#[test]
+fn login_credentials_stdin_connects_and_persists_token() {
+    let mut accountd = mockito::Server::new();
+    let login_mock = accountd
+        .mock("POST", "/v1/login")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(
+            r#"{"access_token":"plat_jwt_1","refresh_token":"ref_1","user":{"id":"user_123456","email":"alice@example.com"}}"#,
+        )
+        .create();
+    let exchange_mock = accountd
+        .mock("POST", "/v1/token/exchange")
+        .match_body(mockito::Matcher::PartialJson(serde_json::json!({
+            "aud": "portal"
+        })))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"access_token":"portal_jwt_1"}"#)
+        .create();
+    let token_create_mock = accountd
+        .mock("POST", "/v1/api-tokens")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"token":"jz_created_durable_token_abc"}"#)
+        .create();
+    let logout_mock = accountd
+        .mock("POST", "/v1/logout")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{}"#)
+        .create();
+
+    let home = tempfile::tempdir().expect("tempdir");
+    easybooks()
+        .env("HOME", home.path())
+        .env("JACKYZHANG_APP_HOME", home.path().join(".jackyzhang.app"))
+        .env("EASYBOOKS_ACCOUNTD_URL", accountd.url())
+        .args([
+            "login",
+            "--credentials-stdin",
+            "--base-url",
+            "http://192.168.1.69:8310",
+        ])
+        .write_stdin("alice@example.com\nmy_secret_pw_999\n")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(r#""kind": "connected""#))
+        .stdout(predicate::str::contains("my_secret_pw_999").not())
+        .stdout(predicate::str::contains("jz_created_durable_token_abc").not());
+
+    login_mock.assert();
+    exchange_mock.assert();
+    token_create_mock.assert();
+    logout_mock.assert();
+
+    let slot = home
+        .path()
+        .join(".jackyzhang.app")
+        .join("token")
+        .join("user.json");
+    let slot_raw = std::fs::read_to_string(&slot).expect("user.json written");
+    assert!(slot_raw.contains("jz_created_durable_token_abc"));
+    assert_eq!(persisted_base_url(home.path()), "http://192.168.1.69:8310");
+}
+
+#[test]
+fn login_register_returns_needs_email_confirmation() {
+    let mut accountd = mockito::Server::new();
+    let register_mock = accountd
+        .mock("POST", "/v1/register")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"ok":true}"#)
+        .create();
+
+    let home = tempfile::tempdir().expect("tempdir");
+    easybooks()
+        .env("HOME", home.path())
+        .env("JACKYZHANG_APP_HOME", home.path().join(".jackyzhang.app"))
+        .env("EASYBOOKS_ACCOUNTD_URL", accountd.url())
+        .args(["login", "--register"])
+        .write_stdin("newuser@example.com\nreg_secret_pw_456\n")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            r#""kind": "needs_email_confirmation""#,
+        ))
+        .stdout(predicate::str::contains("reg_secret_pw_456").not());
+
+    register_mock.assert();
+    assert!(!home
+        .path()
+        .join(".jackyzhang.app")
+        .join("token")
+        .join("user.json")
+        .exists());
+}
+
+#[test]
+fn login_confirm_stdin_redeems_confirmation_token() {
+    let mut accountd = mockito::Server::new();
+    let confirm_mock = accountd
+        .mock("POST", "/v1/confirm")
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"ok":true}"#)
+        .create();
+
+    let home = tempfile::tempdir().expect("tempdir");
+    easybooks()
+        .env("HOME", home.path())
+        .env("JACKYZHANG_APP_HOME", home.path().join(".jackyzhang.app"))
+        .env("EASYBOOKS_ACCOUNTD_URL", accountd.url())
+        .args(["login", "--confirm-stdin"])
+        .write_stdin("https://account.jackyzhang.app/auth/confirm?token_hash=hash_abc123&type=signup\n")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(r#""kind": "email_confirmed""#));
+
+    confirm_mock.assert();
 }

@@ -13,15 +13,34 @@ tokio = { version = "1", features = ["rt", "time", "net"], optional = true }
 futures = { version = "0.3", optional = true }
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
+fs4 = "0.13"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 thiserror = "2"
-ureq = { version = "2", default-features = false, features = ["json", "tls"] }
+rustls-native-certs = "0.7"
+ureq = { version = "2", default-features = false, features = ["json", "tls", "native-certs"] }
+webpki-roots = "0.26"
+url = "2"
 uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+p256 = { version = "0.13", features = ["ecdsa", "pkcs8"], optional = true }
+rand_core = { version = "0.6", features = ["getrandom"], optional = true }
+# Platform stores only (macOS Keychain, Windows Credential Manager). keyring 3
+# silently falls back to an in-memory mock when no store feature applies, so
+# device_proof refuses every other platform itself.
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native"], optional = true }
 
 [features]
+# One ECDSA P-256 device key per computer for AnyWrite-style device-proof audiences
+# (contracts/device-proof-v1.md). Off by default; existing consumers are unaffected.
+device-proof = ["dep:p256", "dep:rand_core", "dep:keyring"]
+# Test suites of downstream consumers only: swaps the OS key store for a deterministic
+# in-memory key. Must never be enabled for a release build (dev-dependencies only).
+device-proof-test-key = ["device-proof"]
 pair-a2a = ["dep:a2a", "dep:a2a-client", "dep:reqwest", "dep:tokio", "dep:futures"]
+pilot-http-trace = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros"] }

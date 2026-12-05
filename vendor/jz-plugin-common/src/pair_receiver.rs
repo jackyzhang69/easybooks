@@ -1,6 +1,7 @@
 //! Local receiver ownership, scoped to the native host session. An interrupted
 //! command can outlive its host turn; process existence is not ownership.
 use crate::{home::Home, pair};
+use fs4::fs_std::FileExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, io, path::PathBuf};
@@ -44,7 +45,9 @@ fn lock(path: &std::path::Path) -> io::Result<fs::File> {
         .read(true)
         .write(true)
         .open(lock_path)?;
-    file.lock()?;
+    // Prefer fs4 over std::fs::File::lock — File::lock is stable only since
+    // 1.89, while anypdf CI still builds on rust:1.88-bookworm.
+    file.lock_exclusive()?;
     Ok(file)
 }
 
@@ -69,7 +72,14 @@ pub fn begin(plugin: &str, host: &str, product: &str, session: &str) -> io::Resu
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid session"))?;
     if !matches!(
         product,
-        "anychat" | "anyknow" | "anypdf" | "anydoc" | "anyweb" | "easybooks" | "formbro"
+        "anychat"
+            | "anyknow"
+            | "anywrite"
+            | "anypdf"
+            | "anydoc"
+            | "anyweb"
+            | "easybooks"
+            | "formbro"
     ) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -151,6 +161,7 @@ mod tests {
         for product in [
             "anychat",
             "anyknow",
+            "anywrite",
             "anypdf",
             "anydoc",
             "anyweb",

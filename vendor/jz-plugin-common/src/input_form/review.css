@@ -1,0 +1,37 @@
+#jzf-root.jzf-review-root { color-scheme: light dark; font: 16px/1.5 system-ui, -apple-system, sans-serif; color: var(--color-text-primary, CanvasText); background: var(--color-background-primary, Canvas); max-width: 44rem; margin: 1rem auto; padding: 1rem; }
+#jzf-root.jzf-review-root h1 { font-size: 1.5rem; margin: 0 0 .4rem; line-height: 1.25; }
+#jzf-root.jzf-review-root h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+#jzf-root.jzf-review-root p { margin: .4rem 0; }
+#jzf-root.jzf-review-root .jzf-review-group { border: 1px solid var(--color-border-secondary, GrayText); border-radius: .6rem; margin: 1.1rem 0; padding: 1rem; min-width: 0; }
+#jzf-root.jzf-review-root dl.jzf-review { margin: 0; }
+#jzf-root.jzf-review-root .jzf-review-item { display: grid; grid-template-columns: minmax(9rem, 1fr) 2fr; gap: .15rem 1rem; padding: .6rem 0; border-block-start: 1px solid var(--color-border-secondary, GrayText); }
+#jzf-root.jzf-review-root .jzf-review-item:first-child { border-block-start: 0; padding-block-start: 0; }
+#jzf-root.jzf-review-root dt { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+#jzf-root.jzf-review-root dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+#jzf-root.jzf-review-root .jzf-value { white-space: pre-wrap; }
+#jzf-root.jzf-review-root .jzf-not-provided { font-style: italic; color: var(--color-text-secondary, GrayText); }
+#jzf-root.jzf-review-root .jzf-ref { display: inline-block; margin-inline-end: .45rem; padding: .05rem .4rem; border: 1px solid var(--color-border-secondary, GrayText); border-radius: .35rem; font-size: .78rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text-secondary, GrayText); }
+#jzf-root.jzf-review-root dl.jzf-nested { margin: .5rem 0 0; padding-inline-start: .9rem; border-inline-start: 3px solid var(--color-border-secondary, GrayText); }
+#jzf-root.jzf-review-root .jzf-review-manual ul { margin: .3rem 0 0; padding-inline-start: 1.25rem; }
+#jzf-root.jzf-review-root .jzf-table-wrap { overflow: auto; max-inline-size: 100%; max-block-size: min(500px, 80vh); container-type: inline-size; margin: .75rem 0; border: 1px solid var(--color-border-secondary, GrayText); border-radius: .45rem; }
+#jzf-root.jzf-review-root .jzf-table-wrap:focus-visible { outline: 2px solid var(--color-text-primary, CanvasText); outline-offset: 2px; }
+#jzf-root.jzf-review-root table { border-collapse: separate; border-spacing: 0; inline-size: 100%; }
+#jzf-root.jzf-review-root caption { text-align: start; font-weight: 650; padding: .5rem .75rem; }
+#jzf-root.jzf-review-root thead { position: sticky; inset-block-start: 0; z-index: 1; }
+#jzf-root.jzf-review-root th, #jzf-root.jzf-review-root td { text-align: start; vertical-align: top; padding: .5rem .75rem; border-block-start: 1px solid var(--color-border-secondary, GrayText); background: var(--color-background-primary, Canvas); }
+#jzf-root.jzf-review-root thead th { white-space: nowrap; font-weight: 650; }
+#jzf-root.jzf-review-root td { min-inline-size: 8rem; overflow-wrap: anywhere; }
+#jzf-root.jzf-review-root tbody th { position: sticky; inset-inline-start: 0; white-space: nowrap; font-weight: 600; }
+@container (width < 600px) {
+  #jzf-root.jzf-review-root table, #jzf-root.jzf-review-root tbody, #jzf-root.jzf-review-root tr, #jzf-root.jzf-review-root tbody th, #jzf-root.jzf-review-root td { display: block; }
+  #jzf-root.jzf-review-root thead { display: none; }
+  #jzf-root.jzf-review-root tr { margin-block-end: 1rem; border: 1px solid var(--color-border-secondary, GrayText); border-radius: .45rem; overflow: hidden; }
+  #jzf-root.jzf-review-root tbody th { inset-block-start: 0; z-index: 2; border-block-start: 0; }
+  #jzf-root.jzf-review-root td::before { content: attr(data-label) ": "; font-weight: 600; }
+  #jzf-root.jzf-review-root td.jzf-blank { display: none; }
+}
+@media (max-width: 600px) {
+  #jzf-root.jzf-review-root { padding: .65rem; margin: .4rem auto; }
+  #jzf-root.jzf-review-root .jzf-review-group { padding: .75rem; }
+  #jzf-root.jzf-review-root .jzf-review-item { grid-template-columns: 1fr; }
+}

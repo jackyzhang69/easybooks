@@ -44,7 +44,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Save the Portal token read from stdin to the shared token slot and store the backend URL; returns the saved paths and changes local settings only.
+    /// Connect to the platform using a token or account credentials from stdin, and store the backend URL.
     Login(LoginArgs),
     /// Confirm the saved login works; returns the signed-in account and backend reachability, and changes nothing.
     Whoami,
@@ -277,10 +277,22 @@ struct FeedbackStatusArgs {
 
 #[derive(Args)]
 struct LoginArgs {
-    /// Read the personal EasyBooks API key from standard input. The value is
+    /// Read a durable platform token from standard input. The value is
     /// never accepted as a command-line argument or printed.
-    #[arg(long, required = true)]
+    #[arg(long)]
     token_stdin: bool,
+    /// Read account email and sign-in credentials from standard input.
+    #[arg(long)]
+    credentials_stdin: bool,
+    /// Create a new platform account using email and credentials from standard input.
+    #[arg(long)]
+    register: bool,
+    /// Redeem an email confirmation link or code from standard input.
+    #[arg(long)]
+    confirm_stdin: bool,
+    /// Replace an existing saved platform credential when connecting.
+    #[arg(long)]
+    force: bool,
     /// Backend base URL. When omitted, resolved at login time through the
     /// documented precedence (contract §6): `--base-url` → `$EASYBOOKS_API_URL`
     /// → DEFAULT (PROD `https://easybooks.jackyzhang.app`). Override for
@@ -807,6 +819,14 @@ fn run() -> Result<()> {
     }) {
         anyhow::bail!("unsupported option '--token'; use `easybooks login --token-stdin`");
     }
+    if std::env::args_os().skip(1).any(|argument| {
+        let argument = argument.to_string_lossy();
+        argument == "--password" || argument.starts_with("--password=")
+    }) {
+        anyhow::bail!(
+            "unsupported option '--password'; use `easybooks login --credentials-stdin`"
+        );
+    }
     let cli = Cli::parse();
     let base_url_arg = cli.base_url;
     // `--json` / `--quiet` exist for parity with formbro's global flags. Output
@@ -820,7 +840,14 @@ fn run() -> Result<()> {
     // missing config and runs its own scoped (optional) network probe. Handle
     // them first so they work before/without a successful `Config::load`.
     match cli.command {
-        Command::Login(args) => setup::login_from_stdin(args.token_stdin, args.base_url),
+        Command::Login(args) => setup::login(setup::LoginRequest {
+            token_stdin: args.token_stdin,
+            credentials_stdin: args.credentials_stdin,
+            register: args.register,
+            confirm_stdin: args.confirm_stdin,
+            force: args.force,
+            base_url: args.base_url,
+        }),
         Command::Doctor(args) if args.repair_install => lifecycle::repair_install(),
         Command::Doctor(args) => doctor::run(args, base_url_arg),
         Command::CliCommands { json: _ } => print_plugin_cli_commands(),

@@ -29,11 +29,30 @@ printf %s "$(cat -- "$TOKEN_FILE")" | "$EASYBOOKS_BIN" login --token-stdin [--ba
    - Proceed immediately: feed that value to `login --token-stdin` via a non-echoing agent-side pipe (temp file mode 0600 deleted after use is OK; never `echo TOKEN |` in a way that lands in shell history if avoidable).
    - Do not repeat the raw token back in the reply.
 
-3. **No token yet.** Ask the human to send either a **file path** (best) or paste the token. Still do not ask them to run terminal commands.
+3. **Account credentials or new registration (no token yet).** If the human prefers to sign in with their Portal email and password, or needs to create a new account:
+   - **Sign in (`--credentials-stdin`):** pipe two lines (`email\npassword\n`) or JSON (`{"email":"...","password":"..."}`) via stdin to:
+
+```bash
+printf '%s\n%s\n' "$EMAIL" "$PASSWORD" | "$EASYBOOKS_BIN" login --credentials-stdin [--force] [--base-url <BASE_URL>]
+```
+
+   - **Register a new account (`--register`):** pipe email and password via stdin to:
+
+```bash
+printf '%s\n%s\n' "$EMAIL" "$PASSWORD" | "$EASYBOOKS_BIN" login --register [--base-url <BASE_URL>]
+```
+
+     If the response returns `needs_email_confirmation`, tell the user to check their email for the confirmation link or code, then redeem it with `--confirm-stdin` (and complete sign-in with `--credentials-stdin` if needed):
+
+```bash
+printf %s "$CONFIRM_LINK_OR_CODE" | "$EASYBOOKS_BIN" login --confirm-stdin [--base-url <BASE_URL>]
+```
+
+   - **No token and no credentials yet.** Ask the human for a **file path** containing their `jz_` token, or their Portal email/password (or whether they want to register). Still do not ask them to run terminal commands.
 
 Hard rules:
 
-- `--token <value>` / argv secrets remain **forbidden** for the CLI.
+- `--token <value>` and `--password <value>` / argv secrets remain **forbidden** for the CLI.
 - Agent may read a user-supplied path and stdin-feed the CLI; that is the supported file path.
 - After any successful connect, other plugins must not re-prompt when `user.json` is present.
 
@@ -91,13 +110,13 @@ Two pieces are captured:
 
    This check is cheap (single local filesystem scan; no network IO because of `--no-fetch`) and saves the user from chasing already-fixed bugs across the rest of the session. Do not skip it.
 
-4. The host agent runs login. Follow **Token delivery** above. File preferred:
+4. The host agent runs login. Follow **Token delivery** above. File preferred for a token (`--token-stdin`), or use `--credentials-stdin` / `--register` / `--confirm-stdin` for account-based connect:
 
    ```sh
    printf %s "$(cat -- "$TOKEN_FILE")" | "$EASYBOOKS_BIN" login --token-stdin [--base-url <BASE_URL>]
    ```
 
-   - Do not tell the user to run this in their own terminal. Do not use `--token`. The agent pipes stdin.
+   - Do not tell the user to run this in their own terminal. Do not use `--token` or `--password` on argv. The agent pipes stdin.
    - If the user did not give a base-url, the CLI default is `https://easybooks.jackyzhang.app` (PROD). For test, pass `--base-url https://easybooks-test.jackyzhang.app`; for LAN dev, pass e.g. `--base-url http://192.168.1.69:8310`. Since the default is production, confirm the intended target with the user before login.
    - Output is JSON with a masked identifier only. The CLI writes the token to the shared slot `~/.jackyzhang.app/token/user.json` (mode 0600) and the base-url to the product runtime config. Never echo the raw token.
 

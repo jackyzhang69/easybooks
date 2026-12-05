@@ -17,7 +17,14 @@ impl Conversation {
         crate::pair::validate_identifier(session).map_err(|_| ClientError::InvalidRequest)?;
         if !matches!(
             product,
-            "anychat" | "anyknow" | "anypdf" | "anydoc" | "anyweb" | "easybooks" | "formbro"
+            "anychat"
+                | "anyknow"
+                | "anywrite"
+                | "anypdf"
+                | "anydoc"
+                | "anyweb"
+                | "easybooks"
+                | "formbro"
         ) {
             return Err(ClientError::InvalidRequest);
         }
@@ -121,6 +128,16 @@ impl Conversation {
         Ok(())
     }
 
+    pub fn supports_watch(&self, bearer: &str) -> Result<bool, ClientError> {
+        let client = self.client(bearer, &self.actor)?;
+        self.runtime.block_on(client.supports_watch())
+    }
+
+    pub fn watch(&self, bearer: &str, since: [u64; 3], wait: u64) -> Result<crate::pair_a2a::WatchResponse, ClientError> {
+        let client = self.client(bearer, &self.actor)?;
+        self.runtime.block_on(client.watch(since, wait))
+    }
+
     /// SSE is a wake signal, never a delivery acknowledgement. The next pending
     /// call recovers durable events even if a stream was interrupted. Periodic
     /// discovery is still needed because A2A subscriptions address known tasks.
@@ -134,7 +151,7 @@ impl Conversation {
                     let mut page_token = None;
                     loop {
                         let page =
-                            crate::pair_a2a::request(client.sdk.list_tasks(&ListTasksRequest {
+                            client.http_request("GET", "/tasks", client.sdk.list_tasks(&ListTasksRequest {
                                 context_id: Some(self.session.clone()),
                                 status: None,
                                 page_size: Some(50),
@@ -154,7 +171,7 @@ impl Conversation {
                             }
                             let subscriber = self.client(bearer, target)?;
                             subscriptions.push(async move {
-                                let mut stream = crate::pair_a2a::request(
+                                let mut stream = subscriber.http_request("GET", "/tasks/{id}:subscribe",
                                     subscriber.sdk.subscribe_to_task(&SubscribeToTaskRequest {
                                         id: task.id.clone(),
                                         tenant: None,
@@ -225,7 +242,7 @@ impl Conversation {
                 client.verify().await?;
                 let mut page_token = None;
                 loop {
-                    let page = crate::pair_a2a::request(client.sdk.list_tasks(&ListTasksRequest {
+                    let page = client.http_request("GET", "/tasks", client.sdk.list_tasks(&ListTasksRequest {
                         context_id: Some(self.session.clone()), status: None, page_size: Some(50), page_token,
                         history_length: None, status_timestamp_after: None, include_artifacts: Some(false), tenant: None,
                     })).await?;

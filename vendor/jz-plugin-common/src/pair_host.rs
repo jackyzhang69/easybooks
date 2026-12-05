@@ -81,7 +81,14 @@ pub fn decorate_generation(
     }
     if !matches!(
         product,
-        "anychat" | "anyknow" | "anypdf" | "anydoc" | "anyweb" | "easybooks" | "formbro"
+        "anychat"
+            | "anyknow"
+            | "anywrite"
+            | "anypdf"
+            | "anydoc"
+            | "anyweb"
+            | "easybooks"
+            | "formbro"
     ) {
         return Err(invalid());
     }
@@ -119,7 +126,14 @@ fn read_receipt(dir: &std::path::Path, key: &str) -> io::Result<Receipt> {
     if key != format!("{}-{}", receipt.product, receipt.session)
         || !matches!(
             receipt.product.as_str(),
-            "anychat" | "anyknow" | "anypdf" | "anydoc" | "anyweb" | "easybooks" | "formbro"
+            "anychat"
+                | "anyknow"
+                | "anywrite"
+                | "anypdf"
+                | "anydoc"
+                | "anyweb"
+                | "easybooks"
+                | "formbro"
         )
         || !matches!(
             receipt.phase.as_str(),
@@ -193,11 +207,7 @@ fn continuation(plugin: &str, receipt: &Receipt) -> Value {
 
 /// A Stop continuation is only for an open mailbox. Closed or expired
 /// connections must not keep the host turn alive.
-pub fn conclude_if_mailbox_ended(
-    plugin: &str,
-    result: Value,
-    status: &str,
-) -> io::Result<Value> {
+pub fn conclude_if_mailbox_ended(plugin: &str, result: Value, status: &str) -> io::Result<Value> {
     if result.get("decision").and_then(Value::as_str) != Some("block") {
         return Ok(result);
     }
@@ -304,6 +314,7 @@ mod tests {
         for product in [
             "anychat",
             "anyknow",
+            "anywrite",
             "anypdf",
             "anydoc",
             "anyweb",

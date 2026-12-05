@@ -5,11 +5,18 @@
 //! explicit local-mirror outcomes.
 
 pub mod auth;
+pub mod connect;
+#[cfg(feature = "device-proof")]
+pub mod device_proof;
 pub mod doctor;
+pub mod document_requirements;
 pub mod envelope;
 pub mod home;
 pub mod http;
+#[cfg(feature = "pilot-http-trace")]
+mod pilot_http_trace;
 pub mod human_action_ledger;
+pub mod input_form;
 pub mod identity;
 pub mod pair;
 #[cfg(feature = "pair-a2a")]

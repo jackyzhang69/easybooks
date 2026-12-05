@@ -12,11 +12,15 @@ Generated from `easybooks commands --json` (version `0.5.28`). Every public comm
 
 ## `easybooks login`
 
-Save the Portal token read from stdin to the shared token slot and store the backend URL; returns the saved paths and changes local settings only
+Connect to the platform using a token or account credentials from stdin, and store the backend URL
 
 | Argument | Kind | Required | Values | Meaning |
 |---|---|---|---|---|
-| `--token-stdin` | flag | yes |  | Read the personal EasyBooks API key from standard input. The value is never accepted as a command-line argument or printed |
+| `--token-stdin` | flag | no |  | Read a durable platform token from standard input. The value is never accepted as a command-line argument or printed |
+| `--credentials-stdin` | flag | no |  | Read account email and sign-in credentials from standard input |
+| `--register` | flag | no |  | Create a new platform account using email and credentials from standard input |
+| `--confirm-stdin` | flag | no |  | Redeem an email confirmation link or code from standard input |
+| `--force` | flag | no |  | Replace an existing saved platform credential when connecting |
 | `--base-url` | option | no |  | Backend base URL. When omitted, resolved at login time through the documented precedence (contract §6): `--base-url` → `$EASYBOOKS_API_URL` → DEFAULT (PROD `https://easybooks.jackyzhang.app`). Override for test/LAN. No clap default so the env tier is honoured instead of silently persisting PROD |
 
 ## `easybooks whoami`
