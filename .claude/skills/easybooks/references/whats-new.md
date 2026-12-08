@@ -1,3 +1,3 @@
-# EasyBooks 0.5.30 — what changed in this version
+# EasyBooks 0.5.31 — what changed in this version
 
-Unauthenticated prompts and connect guidance now direct you straight to signing in or registering with your email and password (or an existing Portal token) instead of asking for a Portal token first. Recording expenses, importing receipts, creating invoices, Gmail import, live support, and Tell Jacky all work the same as before.
+Added `easybooks gmail sync` to fetch receipt candidates through AnyMail and record them with receipt attachments idempotently, plus unified platform bin resolution and hardened slim-bootstrap packaging. Recording expenses, importing receipts, creating invoices, live support, and Tell Jacky all work the same as before.

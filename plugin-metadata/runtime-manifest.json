@@ -1,12 +1,12 @@
 {
   "schema_version": "3",
   "product": "easybooks",
-  "version": "0.5.30",
+  "version": "0.5.31",
   "source_sha": "0000000000000000000000000000000000000000",
   "release": {
     "host": "github-releases",
     "repo": "jackyzhang69/plugins",
-    "tag": "easybooks-v0.5.30"
+    "tag": "easybooks-v0.5.31"
   },
   "platforms": {
     "darwin-arm64": {
@@ -30,7 +30,7 @@
     "release": {
       "host": "github-releases",
       "repo": "jackyzhang69/plugins",
-      "tag": "easybooks-v0.5.30"
+      "tag": "easybooks-v0.5.31"
     },
     "platforms": {
       "darwin-arm64": {
