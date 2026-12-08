@@ -12,6 +12,6 @@ on:
         default: "noop"
 jobs:
   hint:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - run: echo "Official EasyBooks marketplace publish is .github/workflows/publish.yml on plugin-v* tags."
