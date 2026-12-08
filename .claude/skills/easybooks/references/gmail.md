@@ -35,18 +35,51 @@ Hard rules:
 - After any successful connect, other plugins must not re-prompt when `user.json` is present.
 
 
-# EasyBooks ↔ Gmail (v1)
+# EasyBooks ↔ Gmail
 
 All recording goes through the bundled `easybooks` CLI. Resolve it once via `the easybooks router/SKILL.md` and invoke that exact path; do not rely on ambient `PATH`.
 
-## How v1 works (read this first)
+## Choose the Gmail workflow
 
-There is **no native Gmail OAuth in the CLI yet**. In v1 the split is:
+1. **Direct sync through AnyMail (`gmail sync`, recommended when AnyMail is set up).** `easybooks gmail sync` pulls receipt candidates from the installed AnyMail plugin, extracts candidate expenses keyed by Gmail message id (`source_id`), and attaches supported receipt PDFs/images idempotently. Always run `--dry-run` first, confirm with the user, then rerun without `--dry-run`.
+2. **Agent-extracted recording (`gmail record`).** When the agent reads Gmail directly (for example via a connected Gmail MCP) and extracts Entry JSON locally, pass the batch to `easybooks gmail record --json '<json>' --dry-run` → confirm → rerun without `--dry-run`.
 
-1. **The agent reads Gmail via the connected Gmail MCP.** You search the inbox, open candidate messages, and read their bodies/attachments locally to extract the transaction facts. The CLI does not touch Gmail.
+Both paths share the same `(user_id, "gmail", message_id)` idempotency key, so switching between them or re-running the same inbox window will not double-record transactions.
+
+## Path A — direct sync via AnyMail (`gmail sync`)
+
+```sh
+# 1. Preview extracted transactions and planned receipt attachments; writes nothing.
+"$EASYBOOKS_BIN" gmail sync --dry-run
+
+# Narrow the scope or defaults as requested:
+"$EASYBOOKS_BIN" gmail sync --mailbox ALL --query "receipt OR invoice newer_than:30d" --limit 25 --classification business --category Software --dry-run
+
+# 2. Show the user the preview (recordable candidates, skipped candidates, planned attachments).
+# 3. Record for real (same flags, without --dry-run):
+"$EASYBOOKS_BIN" gmail sync
+```
+
+Options for `easybooks gmail sync`:
+- `--account <id>` — AnyMail local account id (defaults to the sole active Gmail account in AnyMail).
+- `--mailbox <mailbox>` — mailbox or label scope forwarded to AnyMail (default `INBOX`; `ALL` searches all Gmail).
+- `--query <query>` — Gmail search query forwarded to AnyMail (default `receipt OR invoice`).
+- `--limit <n>` — maximum candidate messages to fetch per page (`1..=50`).
+- `--page-token <token>` — continuation token from a prior sync page (`next_page_token`).
+- `--classification business|personal` — optional default classification for extracted entries.
+- `--category <name>` — optional default category name for extracted entries.
+- `--dry-run` — preview extracted entries and planned attachments without writing.
+- `--no-attachments` — skip uploading candidate receipt attachments after recording transactions.
+
+If AnyMail is not installed or has no connected Gmail account yet, help the user connect Gmail in AnyMail first, or fall back to Path B if a Gmail MCP is connected.
+
+## Path B — agent-extracted recording (`gmail record`)
+
+When reading Gmail through a connected Gmail MCP instead of AnyMail:
+1. **The agent reads Gmail via the connected Gmail MCP.** Search the inbox, open candidate messages, and read their bodies/attachments locally to extract the transaction facts.
 2. **The CLI records what you extracted** via `easybooks gmail record` — an alias of `tx import-json` with `source_system` defaulted to `gmail`. The boundary rule still holds: parse locally, record through the CLI.
 
-If the Gmail MCP is **not** connected, tell the user to connect it first (the Gmail integration in their agent), then retry. Do not attempt to read mail any other way.
+If neither AnyMail nor a Gmail MCP is connected, tell the user to connect Gmail in AnyMail (or their agent's Gmail integration) first, then retry. Do not attempt to read mail any other way.
 
 ## Idempotency — source_id MUST be the Gmail message id
 
@@ -119,26 +152,13 @@ Output is `{ "created":n, "existing":n, "skipped":n, "skipped_personal":n, "proc
 
 `easybooks gmail record` is exactly `tx import-json` with `source_system` defaulted to `gmail`; you may also call `tx import-json` directly as long as `source_system` is `gmail` and each `source_id` is the message id.
 
-## Do NOT use `gmail sync` in v1
-
-```sh
-"$EASYBOOKS_BIN" gmail sync
-# → {"status":"not_implemented_v1","hint":"In v1, read Gmail via the Gmail MCP and record with `easybooks gmail record`. Native OAuth sync ships in v2."}
-```
-
-`gmail sync` is a **stub** in v1. It does not read mail. If the user asks to "auto-sync" or "set up a cron to pull receipts", explain that v1 is agent-driven (this skill) and native OAuth sync is the v2 path.
-
-## v2 — coming (documented, not built now)
-
-In v2 the CLI gains native Gmail OAuth: `gmail sync` will pull candidate receipts/invoices headless (suitable for a scheduled/cron job) without an agent in the loop. The idempotency contract is unchanged — it will still key on the Gmail message id, so v1 records and v2 records will not collide. There is nothing to configure for v2 today.
-
 ## Quick router (user intent → action)
 
 | If the user says… | Do |
 |---|---|
-| "scan my Gmail for receipts and record them" | Gmail MCP search (§1) → extract per message (§2) → `gmail record --json '<json>' --dry-run` → confirm → rerun without `--dry-run` |
-| "just this week's receipts" | same, but tighten the query (`newer_than:7d` / `after:.. before:..`) |
-| "auto-sync my email receipts on a schedule" | explain v1 is agent-driven; `gmail sync` is a v2 stub today |
+| "scan my Gmail for receipts and record them" | If AnyMail is connected: `"$EASYBOOKS_BIN" gmail sync --dry-run` → confirm → rerun without `--dry-run`. Otherwise: Gmail MCP search (§1) → extract per message (§2) → `gmail record --json '<json>' --dry-run` → confirm → rerun without `--dry-run` |
+| "just this week's receipts" | Same, with a narrowed `--query` (e.g. `newer_than:7d` or `after:.. before:..`) |
+| "sync receipts without uploading attachments" | `"$EASYBOOKS_BIN" gmail sync --no-attachments --dry-run` → confirm → rerun without `--dry-run` |
 
 ## Default behavior
 

@@ -105,7 +105,7 @@ Record income and expenses:
 - `tx update <transaction_id> [--amount <d>] [--date <YYYY-MM-DD>] [--description <t>] [--category <name>] [--notes <t>] [--dry-run]` — changes the given fields.
 - `tx delete <transaction_id> --force` — permanently deletes a transaction; refuses without `--force`.
 - `gmail record --json '<json>' [--dry-run]` — records receipts that an agent extracted from Gmail (`source_id` is the Gmail message id).
-- `gmail sync` — placeholder that reports native Gmail sync is not available yet.
+- `gmail sync [--account <id>] [--mailbox <m>] [--query <q>] [--limit <n>] [--page-token <t>] [--classification business|personal] [--category <name>] [--dry-run] [--no-attachments]` — fetches receipt candidates through AnyMail and records them with receipt attachments idempotently; `--dry-run` previews without writing.
 
 Invoices:
 

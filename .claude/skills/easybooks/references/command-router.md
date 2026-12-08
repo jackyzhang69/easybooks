@@ -15,7 +15,7 @@ Not for first-session orientation. Host agents discover the live surface via
 | "**attach** the receipt / PDF to this transaction" | `easybooks tx attach-receipt <id> --file <path>` (reads locally, <=10MB, base64; prints `receipt_url`) | references/record.md |
 | "**create an invoice** for `<client>` for `<items>`" | resolve client → build invoice JSON → `easybooks invoice create --json '<json>' --dry-run` → confirm → rerun | references/invoice.md |
 | "**send** invoice `<id>` / email the invoice/receipt" | `easybooks invoice send <invoice_id>` (CONFIRM first — it emails the client) | references/invoice.md |
-| "**scan my Gmail** for receipts / invoices and record them" | read candidates via Gmail MCP → extract to Entry JSON with `source_id` = Gmail message id → `easybooks gmail record --json '<json>' --dry-run` → confirm → rerun | references/gmail.md |
+| "**scan my Gmail** for receipts / invoices and record them" | `easybooks gmail sync --dry-run` (via AnyMail) → confirm → rerun without `--dry-run`; or Gmail MCP → `easybooks gmail record --json '<json>' --dry-run` → confirm → rerun | references/gmail.md |
 | "**find / search** a transaction by type / category / date / amount / text" | `easybooks tx list [--type income\|expense] [--classification business\|mixed\|personal\|unclassified] [--review needs_review\|reviewed] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--query <q>] [--limit n]` | references/record.md |
 | "**confirm** a transaction (clear needs-review without changing classification)" | `easybooks tx confirm <id>` | references/record.md |
 | "**edit** a transaction (amount / date / description / category / notes)" | `easybooks tx update <id> [--amount <d>] [--date YYYY-MM-DD] [--description "<t>"] [--category <name>] [--notes "<t>"] [--dry-run]` | references/record.md |
@@ -42,7 +42,7 @@ Not for first-session orientation. Host agents discover the live surface via
 | "connect / set up EasyBooks / save my key" | [connect](connect.md) | `easybooks login` then `whoami` / `doctor` |
 | "log an expense / income", "record this receipt / file / image / PDF / statement", "fix a classification", "attach a receipt" | [record](record.md) | `expense add` / `income add` / `tx import-json` / `tx reclassify` / `tx attach-receipt` |
 | "create an invoice", "send invoice X", "list my clients / invoices" | [invoice](invoice.md) | `invoice create` / `invoice send` / `clients` / `invoices list` |
-| "scan my Gmail for receipts / invoices and record them" | [gmail](gmail.md) | Gmail MCP read → `gmail record` |
+| "scan my Gmail for receipts / invoices and record them" | [gmail](gmail.md) | `gmail sync` (via AnyMail) or Gmail MCP read → `gmail record` |
 | "is my plugin healthy / which backend am I on" | SKILL.md | `easybooks --json doctor` |
 | "connect with Jacky / pair session / join code from Jacky" | [pair-session](pair-session.md) | `pair join` then `pair snapshot` / `pair inbox` |
 
@@ -59,7 +59,7 @@ Not for first-session orientation. Host agents discover the live surface via
 | Clients | `clients list`, `clients create ...`, `clients update <id> ...`, `clients delete <id> --force` |
 | Invoices | `invoice get <id>`, `invoice create --json '<json>' [--dry-run]`, `invoice send <invoice_id>`, `invoice mark <id> --status paid\|unpaid`, `invoice pdf <id> [--out <path>]`, `invoice stats [--year YYYY]`, `invoices list [--status <s>]` |
 | Rules (auto-categorization) | `rules list`, `rules show <id>`, `rules create --json '<json>'`, `rules delete <id>`, `rules enable\|disable <id>`, `rules apply --scope <all\|unclassified\|selected> [--ids ..] [--rule-ids ..] [--only-auto-apply] [--commit]` |
-| Gmail (v1) | `gmail record --json '<json>' [--dry-run]`, `gmail sync` |
+| Gmail | `gmail sync [--account <id>] [--mailbox <m>] [--query <q>] [--limit <n>] [--page-token <t>] [--classification business\|personal] [--category <name>] [--dry-run] [--no-attachments]`, `gmail record --json '<json>' [--dry-run]` |
 | Pair session | `pair join`, `pair status`, `pair snapshot`, `pair inbox`, `pair read`, `pair result`, `pair close` |
 | Tell Jacky | `feedback create`, `feedback status` |
 | Public command list | `commands` |
