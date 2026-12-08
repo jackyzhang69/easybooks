@@ -59,3 +59,47 @@ fn explicit_override_env_resolves_when_file_exists() {
 
     assert_eq!(resolved.as_deref(), Some(bin.as_path()));
 }
+
+#[test]
+fn canonical_bin_entry_takes_precedence_over_current_package() {
+    let Some(plat) = bootstrap::current_platform() else {
+        return;
+    };
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let home = tmp.path();
+    let current = home
+        .join("plugins")
+        .join("easybooks")
+        .join("current")
+        .join("bin")
+        .join(plat)
+        .join(bootstrap::binary_name());
+    std::fs::create_dir_all(current.parent().unwrap()).unwrap();
+    std::fs::write(&current, b"#!/bin/sh\n").unwrap();
+
+    let prev_bin = std::env::var_os("EASYBOOKS_BIN");
+    let prev_home = std::env::var_os("JACKYZHANG_APP_HOME");
+    std::env::remove_var("EASYBOOKS_BIN");
+    std::env::set_var("JACKYZHANG_APP_HOME", home);
+
+    // Without <home>/bin/easybooks, canonical current package resolves.
+    assert_eq!(bootstrap::resolve_binary().as_deref(), Some(current.as_path()));
+
+    // Once <home>/bin/easybooks exists, it wins ahead of current.
+    let bin_entry = home.join("bin").join(bootstrap::binary_name());
+    std::fs::create_dir_all(bin_entry.parent().unwrap()).unwrap();
+    std::fs::write(&bin_entry, b"#!/bin/sh\n").unwrap();
+    assert_eq!(
+        bootstrap::resolve_binary().as_deref(),
+        Some(bin_entry.as_path())
+    );
+
+    if let Some(v) = prev_home {
+        std::env::set_var("JACKYZHANG_APP_HOME", v);
+    } else {
+        std::env::remove_var("JACKYZHANG_APP_HOME");
+    }
+    if let Some(v) = prev_bin {
+        std::env::set_var("EASYBOOKS_BIN", v);
+    }
+}

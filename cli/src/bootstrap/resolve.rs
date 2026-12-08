@@ -2,12 +2,13 @@
 //!
 //! Resolution order (contract §0) — first existing executable wins:
 //!   1. `$EASYBOOKS_BIN`                                  (explicit override)
-//!   2. Canonical current package:
-//!      `~/.jackyzhang.app/plugins/easybooks/current/bin/<platform>/easybooks`
-//!   3. `$CLAUDE_PLUGIN_ROOT/bin/<platform>/easybooks`    (Claude Code)
-//!   4. Codex cache:
-//!      `$HOME/.codex/plugins/cache/jacky-plugins/easybooks/<highest-version>/bin/<platform>/easybooks`
-//!   5. `command -v easybooks`                            (manual PATH install)
+//!   2. Canonical unified bin entry:
+//!      `<home>/bin/easybooks[.exe]` (via `jz-plugin-lifecycle`)
+//!   3. Canonical current package:
+//!      `<home>/plugins/easybooks/current/bin/<platform>/easybooks[.exe]`
+//!   4. `$CLAUDE_PLUGIN_ROOT/bin/<platform>/easybooks`    (Claude Code)
+//!   5. Host plugin cache roots (via `jz-plugin-lifecycle::install::default_host_cache_roots`)
+//!   6. `command -v easybooks`                            (manual PATH install)
 //!
 //! `<platform>` ∈ darwin-arm64, darwin-x64, linux-x64, win32-x64 (binary
 //! `easybooks.exe` on win32-x64).
@@ -26,13 +27,8 @@ pub fn binary_name() -> &'static str {
 /// Plugin `<platform>` token for the running host, per contract §0.
 /// Returns `None` for an unsupported os/arch pair.
 pub fn current_platform() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", "aarch64") => Some("darwin-arm64"),
-        ("macos", "x86_64") => Some("darwin-x64"),
-        ("linux", "x86_64") => Some("linux-x64"),
-        ("windows", "x86_64") => Some("win32-x64"),
-        _ => None,
-    }
+    let plat = jz_plugin_lifecycle::install::platform_id();
+    (plat != "unknown").then_some(plat)
 }
 
 /// Resolve the path to the `easybooks` binary using the contract §0 order.
@@ -53,21 +49,28 @@ pub fn resolve_binary() -> Option<PathBuf> {
         }
     }
 
-    // 2. Canonical current package.
-    if let (Ok(home), Some(plat)) = (jz_plugin_common::home::platform_home(), plat) {
-        let p = home
-            .join("plugins")
-            .join("easybooks")
-            .join("current")
-            .join("bin")
-            .join(plat)
-            .join(name);
-        if is_file(&p) {
-            return Some(p);
+    // 2. Canonical unified bin entry (`<home>/bin/easybooks[.exe]`) and
+    // 3. Canonical current package (`<home>/plugins/easybooks/current/bin/<plat>/easybooks[.exe]`).
+    if let Ok(home) = jz_plugin_lifecycle::home::platform_home() {
+        let bin_entry = jz_plugin_lifecycle::home::plugin_bin_entry(&home, "easybooks");
+        if is_file(&bin_entry) {
+            return Some(bin_entry);
+        }
+        if let Some(plat) = plat {
+            let current = home
+                .join("plugins")
+                .join("easybooks")
+                .join("current")
+                .join("bin")
+                .join(plat)
+                .join(name);
+            if is_file(&current) {
+                return Some(current);
+            }
         }
     }
 
-    // 3. Claude Code plugin root.
+    // 4. Claude Code plugin root.
     if let (Ok(root), Some(plat)) = (std::env::var("CLAUDE_PLUGIN_ROOT"), plat) {
         if !root.is_empty() {
             let p = PathBuf::from(root).join("bin").join(plat).join(name);
@@ -77,23 +80,19 @@ pub fn resolve_binary() -> Option<PathBuf> {
         }
     }
 
-    // 3. Codex cache — highest version dir wins.
-    if let (Some(home), Some(plat)) = (dirs::home_dir(), plat) {
-        let plugin_dir = home
-            .join(".codex")
-            .join("plugins")
-            .join("cache")
-            .join("jacky-plugins")
-            .join("easybooks");
-        if let Some(version_dir) = highest_version_dir(&plugin_dir) {
-            let p = version_dir.join("bin").join(plat).join(name);
-            if is_file(&p) {
-                return Some(p);
+    // 5. Host plugin cache roots via `jz-plugin-lifecycle` — highest version dir wins.
+    if let Some(plat) = plat {
+        for plugin_dir in jz_plugin_lifecycle::install::default_host_cache_roots("easybooks") {
+            if let Some(version_dir) = highest_version_dir(&plugin_dir) {
+                let p = version_dir.join("bin").join(plat).join(name);
+                if is_file(&p) {
+                    return Some(p);
+                }
             }
         }
     }
 
-    // 5. PATH lookup (`command -v easybooks`).
+    // 6. PATH lookup (`command -v easybooks`).
     if let Some(p) = which_on_path(name) {
         return Some(p);
     }
@@ -340,7 +339,10 @@ fn semver_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 /// Replace the user's $HOME with `~` in a string. Best-effort — keeps
 /// diagnostic JSON portable / non-PII when forwarded.
 pub fn redact_home(s: &str) -> String {
-    match dirs::home_dir() {
+    let home = std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()));
+    match home {
         Some(h) => {
             let hs = h.to_string_lossy();
             if hs.is_empty() {

@@ -1,0 +1,73 @@
+{
+  "site": "example-site",
+  "task": "apply",
+  "input_key": "local_inputs",
+  "fields": [
+    {
+      "fact_ref": "input:applicant-email",
+      "label": "Contact details value labelled Email address (required).",
+      "value_type": "text",
+      "value_shape": "scalar"
+    },
+    {
+      "fact_ref": "input:employment-records",
+      "label": "Employment history repeated business records",
+      "value_type": "text",
+      "value_shape": "row_collection",
+      "row_collection": {
+        "required": true,
+        "max_items": 3,
+        "members": [
+          {
+            "fact_ref": "input:employment-employer",
+            "label": "Employment history row value employer_name",
+            "value_type": "text",
+            "required": true,
+            "scope": "all",
+            "conditional": false
+          },
+          {
+            "fact_ref": "input:employment-kind",
+            "label": "Employment history row value employment_kind",
+            "value_type": "single_select",
+            "accepted_values": ["Full time", "Part time", "Contract"],
+            "required": false,
+            "scope": "all",
+            "conditional": false
+          },
+          {
+            "fact_ref": "input:employment-current",
+            "label": "Employment history row value is_current_job",
+            "value_type": "boolean",
+            "accepted_values": ["on"],
+            "required": false,
+            "scope": "except_last",
+            "conditional": false
+          },
+          {
+            "fact_ref": "input:employment-contract-end",
+            "label": "Employment history row value contract_end_reason",
+            "value_type": "text",
+            "required": true,
+            "scope": "all",
+            "conditional": true,
+            "conditional_rules": [
+              {
+                "kind": "conditional_visibility",
+                "guard": {
+                  "guard_language_version": "1",
+                  "expression": {
+                    "node": "comparison",
+                    "op": "eq",
+                    "left": { "node": "field_ref", "field": "input:employment-kind" },
+                    "right": { "node": "literal", "value": "Contract" }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

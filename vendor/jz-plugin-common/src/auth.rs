@@ -1,8 +1,9 @@
 //! Durable token exchange and in-memory product JWT cache.
 
 use crate::home;
-use crate::http::{self, HttpError};
+use crate::http::{self, HttpError, SingleFlightRefresh};
 use crate::identity::{AuthMode, PluginIdentity};
+use crate::machine;
 use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
 use base64::Engine as _;
 use serde::de::DeserializeOwned;
@@ -44,6 +45,13 @@ pub enum AuthError {
     WrongAudience,
     #[error("exchanged JWT is malformed or missing required claims")]
     Malformed,
+    #[error("{message}")]
+    DeviceSwapCooldown {
+        message: String,
+        cooldown_until: Option<String>,
+    },
+    #[error("{message}")]
+    ClientUpgradeRequired { message: String },
     #[error("{0}")]
     Http(HttpError),
 }
@@ -61,6 +69,7 @@ struct CachedExchange {
 }
 
 static EXCHANGE_CACHE: OnceLock<Mutex<HashMap<String, CachedExchange>>> = OnceLock::new();
+static PRODUCT_401_REFRESH: SingleFlightRefresh = SingleFlightRefresh::new();
 
 fn cache() -> &'static Mutex<HashMap<String, CachedExchange>> {
     EXCHANGE_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
@@ -245,19 +254,13 @@ fn product_request<F, T>(
 where
     F: Fn(&str) -> Result<T, HttpError>,
 {
-    let mut auth_retry = false;
-    loop {
-        let jwt = exchange(identity, accountd_base)?;
-        match send(&jwt.token) {
-            Ok(response) => return Ok(response),
-            Err(HttpError::Status { code: 401, .. }) if !auth_retry => {
-                auth_retry = true;
-                invalidate_exchange_cache(identity, accountd_base)?;
-            }
-            Err(HttpError::Status { code: 401, .. }) => return Err(AuthError::Unauthorized),
-            Err(error) => return Err(error.into()),
-        }
-    }
+    PRODUCT_401_REFRESH.run_with_401_retry(
+        || exchange(identity, accountd_base),
+        || invalidate_exchange_cache(identity, accountd_base),
+        |jwt| send(&jwt.token).map_err(AuthError::from),
+        |err| matches!(err, AuthError::Http(HttpError::Status { code: 401, .. })),
+        |_| AuthError::Unauthorized,
+    )
 }
 
 /// Drop any cached JWT for the current durable slot + accountd origin + aud.
@@ -301,13 +304,23 @@ fn perform_exchange(
     let url = format!("{base}/v1/token/exchange");
     let scopes: Vec<&str> = identity.product_scopes.to_vec();
     let body = json!({ "aud": aud, "scopes": scopes });
-    let response = http::send_json_with_timeout::<Value, Value>(
+    let current = machine::current_machine();
+    let client = http::agent_for_url_with_timeouts(&url, EXCHANGE_TIMEOUT)?;
+    let authorization = format!("Bearer {durable}");
+    let headers = [
+        ("X-JZ-Machine-Id", current.machine_id.as_str()),
+        ("X-JZ-Device-Label", current.label.as_str()),
+        ("X-JZ-Client-Kind", "plugin"),
+    ];
+    let response = http::send_json_with_headers::<Value, Value>(
+        &client,
         "POST",
         &url,
-        Some(durable),
+        Some(&authorization),
+        &headers,
         Some(&body),
-        EXCHANGE_TIMEOUT,
-    )?;
+    )
+    .map_err(map_exchange_http_error)?;
     let token = response
         .body
         .get("access_token")
@@ -322,6 +335,45 @@ fn perform_exchange(
     Ok(ProductJwt {
         token: token.to_string(),
     })
+}
+
+fn map_exchange_http_error(err: HttpError) -> AuthError {
+    if let HttpError::Status {
+        code: status @ (403 | 426),
+        ref body_excerpt,
+    } = err
+    {
+        if let Ok(parsed) = serde_json::from_str::<Value>(body_excerpt) {
+            let err_code = parsed.pointer("/error/code").and_then(Value::as_str);
+            let message = parsed
+                .pointer("/error/message")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_owned);
+            if status == 403 && err_code == Some("device_swap_cooldown") {
+                let cooldown_until = parsed
+                    .pointer("/error/details/cooldown_until")
+                    .or_else(|| parsed.pointer("/data/cooldown_until"))
+                    .or_else(|| parsed.get("cooldown_until"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                return AuthError::DeviceSwapCooldown {
+                    message: message.unwrap_or_else(|| {
+                        "too many device switches in 30 days; please wait for cooldown or remove a device in Portal".to_owned()
+                    }),
+                    cooldown_until,
+                };
+            }
+            if status == 426 && err_code == Some("client_upgrade_required") {
+                return AuthError::ClientUpgradeRequired {
+                    message: message.unwrap_or_else(|| {
+                        "client upgrade required to provide machine identity".to_owned()
+                    }),
+                };
+            }
+        }
+    }
+    AuthError::Http(err)
 }
 
 fn validate_product_jwt(token: &str, expected_aud: &str, issuer: &str) -> Result<(), AuthError> {

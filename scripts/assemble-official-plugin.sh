@@ -57,33 +57,57 @@ if problems:
     )
 PY
 
-python3 - "$OUT" "$(git -C "$ROOT" rev-parse HEAD)" <<'PY'
+python3 - "$OUT" "$(git -C "$ROOT" rev-parse HEAD)" "$VERSION" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 sha = sys.argv[2]
+version = sys.argv[3]
 rm = json.loads((root / "runtime-manifest.json").read_text())
+rm["product"] = "easybooks"
+rm["version"] = version
 rm["source_sha"] = sha
+release = {
+    "host": "github-releases",
+    "repo": "jackyzhang69/plugins",
+    "tag": f"easybooks-v{version}",
+}
+rm["release"] = release
+rm.pop("bootstrap", None)
 binary = rm.get("binary") if isinstance(rm.get("binary"), dict) else {}
+binary["release"] = release
 platforms = binary.get("platforms") if isinstance(binary.get("platforms"), dict) else {}
+top_platforms = {}
+assets = {
+    "darwin-arm64": "easybooks-darwin-arm64",
+    "win32-x64": "easybooks-win32-x64.exe",
+    "linux-x64": "easybooks-linux-x64",
+}
 for plat, entry in platforms.items():
     if not isinstance(entry, dict):
         continue
-    rel = entry.get("entrypoint")
+    rel = entry.get("entrypoint") or entry.get("path")
     if not rel:
         raise SystemExit(f"assemble-official-plugin: {plat} missing entrypoint")
+    entry["path"] = rel
+    entry["entrypoint"] = rel
+    entry["asset"] = assets[plat]
     artifact = root / rel
+    if artifact.is_file():
+        entry["size"] = artifact.stat().st_size
     sidecar = artifact.with_name(artifact.name + ".sha256")
-    if not sidecar.is_file():
-        continue
-    if not artifact.is_file():
-        raise SystemExit(f"assemble-official-plugin: missing {rel}")
-    digest = sidecar.read_text(encoding="utf-8").strip().split()[0]
-    actual = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    if digest != actual:
-        raise SystemExit(
-            f"assemble-official-plugin: {sidecar.name}={digest} does not match {rel}={actual}"
-        )
-    entry["sha256"] = digest
+    if sidecar.is_file():
+        if not artifact.is_file():
+            raise SystemExit(f"assemble-official-plugin: missing {rel}")
+        digest = sidecar.read_text(encoding="utf-8").strip().split()[0]
+        actual = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        if digest != actual:
+            raise SystemExit(
+                f"assemble-official-plugin: {sidecar.name}={digest} does not match {rel}={actual}"
+            )
+        entry["sha256"] = digest
+    top_platforms[plat] = dict(entry)
+rm["binary"] = binary
+rm["platforms"] = top_platforms
 (root / "runtime-manifest.json").write_text(json.dumps(rm, indent=2) + "\n")
 PY
 echo "assembled $OUT"

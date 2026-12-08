@@ -10,6 +10,25 @@ use std::time::{Duration, Instant};
 use thiserror::Error;
 
 pub const MAX_MESSAGE_RUNES: usize = 2_000;
+/// Closed allowlist of official products registered for pair sessions.
+pub const SUPPORTED_PAIR_PRODUCTS: [&str; 12] = [
+    "anychat",
+    "anyknow",
+    "anywrite",
+    "anypdf",
+    "anydoc",
+    "anyweb",
+    "easybooks",
+    "formbro",
+    "anymail",
+    "anycase",
+    "anydemand",
+    "anyone",
+];
+
+pub fn is_supported_pair_product(product: &str) -> bool {
+    SUPPORTED_PAIR_PRODUCTS.contains(&product)
+}
 const MAX_WAIT_SECONDS: u64 = 25;
 const RETRY_BACKOFF: [Duration; 4] = [
     Duration::from_millis(250),

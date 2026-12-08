@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use jz_plugin_lifecycle::install::{
-    fresh_install, platform_id, sweep, InstallError, InstallRequest,
+    bin_entry_path, ensure_directory_chain, fresh_install, platform_id, reject_credentials,
+    stale_runtime_assets, sweep, InstallError, InstallRequest,
 };
 
 const ID: &str = "demo";
@@ -228,6 +229,20 @@ fn an_integer_format_envelope_takes_the_product_version_from_plugin_json() {
     let report = fresh_install(&request(&w.home, &plugin_version, &[], &[]))
         .expect("plugin_version installs");
     assert_eq!(report.version, "3.0.0");
+}
+
+#[test]
+fn the_host_in_use_marker_is_not_copied_into_current() {
+    let w = World::new();
+    let plugins = w.install_root();
+    let pkg = package(&w.root.join("pkg"), "2.0.0");
+    fs::create_dir_all(pkg.join(".in_use")).unwrap();
+    fresh_install(&request(&w.home, &pkg, &[], &[])).expect("package with host marker installs");
+    assert!(!plugins.join("current/.in_use").exists());
+    assert!(
+        pkg.join(".in_use").is_dir(),
+        "the host's own marker is left alone"
+    );
 }
 
 #[test]
@@ -662,4 +677,172 @@ fn concurrent_installs_and_sweeps_neither_fail_nor_corrupt() {
         .is_file());
     assert!(sweep(&w.home, ID).is_empty());
     assert_eq!(names(&plugins), set(&["current"]));
+}
+
+#[test]
+fn fresh_install_creates_unified_bin_entry_and_survives_upgrade_swap() {
+    let w = World::new();
+    let local_bin = w.root.join("fake-user-home/.local/bin");
+    let pkg_v1 = package(&w.root.join("pkg-v1"), "1.0.0");
+    let report1 = fresh_install(&request(&w.home, &pkg_v1, &[], &[])).unwrap();
+    assert_eq!(report1.version, "1.0.0");
+
+    let bin_dir = w.home.join("bin");
+    let entry = bin_entry_path(&w.home, ID);
+    assert!(bin_dir.is_dir());
+    assert!(entry.exists());
+    assert!(!local_bin.exists(), "must never touch ~/.local/bin");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir_meta = fs::symlink_metadata(&bin_dir).unwrap();
+        assert!(dir_meta.is_dir() && !dir_meta.file_type().is_symlink());
+        assert_eq!(dir_meta.permissions().mode() & 0o777, 0o700);
+
+        let link_meta = fs::symlink_metadata(&entry).unwrap();
+        assert!(link_meta.file_type().is_symlink());
+        let expected_rel = PathBuf::from("..")
+            .join("plugins")
+            .join(ID)
+            .join("current")
+            .join("bin")
+            .join(platform_id())
+            .join(bin_file());
+        assert_eq!(fs::read_link(&entry).unwrap(), expected_rel);
+        assert_eq!(fs::read(&entry).unwrap(), b"1.0.0");
+    }
+
+    // Upgrade swap to 2.0.0 updates current atomically and keeps <home>/bin/<id> valid.
+    let pkg_v2 = package(&w.root.join("pkg-v2"), "2.0.0");
+    let report2 = fresh_install(&request(&w.home, &pkg_v2, &[], &[])).unwrap();
+    assert_eq!(report2.version, "2.0.0");
+    assert_eq!(fs::read(&entry).unwrap(), b"2.0.0");
+    assert_eq!(
+        fs::canonicalize(&entry).unwrap(),
+        fs::canonicalize(&report2.binary).unwrap()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_attack_on_bin_dir_or_home_ancestor_is_refused_before_mutation() {
+    let w = World::new();
+    let pkg = package(&w.root.join("pkg"), "2.0.0");
+
+    // 1. Symlinked `<home>/bin` pointing outside.
+    let outside = w.root.join("outside-bin");
+    fs::create_dir_all(&outside).unwrap();
+    std::os::unix::fs::symlink(&outside, w.home.join("bin")).unwrap();
+    assert!(matches!(
+        fresh_install(&request(&w.home, &pkg, &[], &[])),
+        Err(InstallError::Io(_))
+    ));
+    assert!(
+        !w.home.join("plugins").exists(),
+        "must fail before creating plugins tree"
+    );
+    assert!(fs::read_dir(&outside).unwrap().next().is_none());
+
+    // 2. Symlinked ancestor of `<home>`.
+    let w2 = World::new();
+    let real_parent = w2.root.join("real-parent");
+    fs::create_dir_all(&real_parent).unwrap();
+    let linked_parent = w2.root.join("linked-parent");
+    std::os::unix::fs::symlink(&real_parent, &linked_parent).unwrap();
+    let evil_home = linked_parent.join("jz-home");
+    assert!(matches!(
+        ensure_directory_chain(&evil_home),
+        Err(InstallError::Io(_))
+    ));
+    assert!(matches!(
+        fresh_install(&request(&evil_home, &pkg, &[], &[])),
+        Err(InstallError::Io(_))
+    ));
+}
+
+#[test]
+fn credential_guard_and_runtime_assets_cleanup_work() {
+    let w = World::new();
+    let pkg = package(&w.root.join("pkg"), "2.0.0");
+    assert!(reject_credentials(&pkg).is_ok());
+
+    // Rejects user.json, .env, .env.local, and admin slot file.
+    let admin_slot_name = format!("{}{}.json", "ad", "min");
+    for forbidden in ["user.json", ".env", ".env.production", admin_slot_name.as_str()] {
+        let p = w.root.join(format!("pkg-bad-{forbidden}"));
+        package(&p, "2.0.0");
+        write(&p.join(forbidden), b"secret");
+        assert_eq!(
+            fresh_install(&request(&w.home, &p, &[], &[])),
+            Err(InstallError::CredentialInPackage),
+            "should reject {forbidden}"
+        );
+    }
+
+    // runtime-assets cleanup keeps only current source_sha and ignores symlinked root.
+    let sha = "a".repeat(40);
+    let pkg_with_sha = package(&w.root.join("pkg-sha"), "2.0.0");
+    write(
+        &pkg_with_sha.join("runtime-manifest.json"),
+        format!("{{\"version\":\"2.0.0\",\"source_sha\":\"{sha}\"}}").as_bytes(),
+    );
+    let runtime = w.home.join(ID);
+    let assets = runtime.join("runtime-assets");
+    write(&assets.join(&sha).join("keep.bin"), b"keep");
+    write(&assets.join("old-sha-1").join("old.bin"), b"old");
+    write(&assets.join("old-sha-2").join("old.bin"), b"old");
+
+    let stale = stale_runtime_assets(&runtime, &pkg_with_sha);
+    assert_eq!(
+        stale,
+        vec![assets.join("old-sha-1"), assets.join("old-sha-2")]
+    );
+    let report = fresh_install(&request(&w.home, &pkg_with_sha, &stale, &[])).unwrap();
+    assert!(report.leftover.is_empty());
+    assert!(assets.join(&sha).join("keep.bin").is_file());
+    assert!(!assets.join("old-sha-1").exists());
+    assert!(!assets.join("old-sha-2").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn bin_symlink_canonicalize_resolves_sibling_assets_inside_current_platform_dir() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let w = World::new();
+    let pkg = package(&w.root.join("pkg-sibling"), "2.0.0");
+    let plat_dir = pkg.join("bin").join(platform_id());
+    let script = plat_dir.join(bin_file());
+    // Executable resolves its canonical path (same semantics as Rust's
+    // `std::env::current_exe()?.canonicalize()?`) and reads a sibling asset.
+    fs::write(
+        &script,
+        b"#!/bin/sh\nREAL=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' \"$0\")\nDIR=$(dirname \"$REAL\")\ncat \"$DIR/sibling-asset.txt\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    write(&plat_dir.join("sibling-asset.txt"), b"sibling-payload-v2\n");
+
+    let report = fresh_install(&request(&w.home, &pkg, &[], &[])).unwrap();
+    let entry = bin_entry_path(&w.home, ID);
+    assert_eq!(
+        fs::canonicalize(&entry).unwrap(),
+        fs::canonicalize(&report.binary).unwrap()
+    );
+
+    let out = Command::new(&entry)
+        .env("JACKYZHANG_APP_HOME", &w.home)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "sibling-payload-v2\n"
+    );
 }

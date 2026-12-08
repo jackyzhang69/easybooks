@@ -4,6 +4,8 @@
 //! vendored path dependency (`delivery/plugin-common-module.md` §1).
 
 pub mod commands;
+pub mod fetch;
 pub mod home;
 pub mod install;
+pub mod release;
 pub mod update;

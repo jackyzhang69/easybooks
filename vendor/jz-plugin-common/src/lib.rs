@@ -18,6 +18,7 @@ mod pilot_http_trace;
 pub mod human_action_ledger;
 pub mod input_form;
 pub mod identity;
+pub mod machine;
 pub mod pair;
 #[cfg(feature = "pair-a2a")]
 pub mod pair_a2a;
@@ -25,6 +26,7 @@ pub mod pair_a2a;
 pub mod pair_a2a_session;
 pub mod pair_host;
 pub mod pair_receiver;
+pub mod pair_runner;
 pub mod signals;
 pub mod tell_jacky;
 

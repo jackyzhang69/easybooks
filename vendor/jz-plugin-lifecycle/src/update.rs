@@ -19,6 +19,16 @@ pub const MARKETPLACE_CATALOG_URL: &str =
     "https://raw.githubusercontent.com/jackyzhang69/plugins/main/.claude-plugin/marketplace.json";
 pub const CHECK_INTERVAL_SECS: u64 = 86_400;
 pub const RETRY_AFTER_FAILURE_SECS: u64 = 3_600;
+/// Subcommands whose stdout/stderr must remain free of passive update notices.
+pub const QUIET_NOTICE_COMMANDS: [&str; 2] = ["pair", "_installer-catalog"];
+
+/// Returns `true` when the CLI invocation is in a quiet mode (`pair` or
+/// `_installer-catalog`) where passive update notices must never be emitted.
+pub fn is_quiet_command<S: AsRef<str>>(args: &[S]) -> bool {
+    args.first()
+        .map(AsRef::as_ref)
+        .is_some_and(|cmd| QUIET_NOTICE_COMMANDS.contains(&cmd))
+}
 
 /// Hard bound on the catalog GET. ureq's own timeout does not bound DNS, so
 /// the GET runs on a spawned thread and is abandoned after this.
@@ -120,10 +130,7 @@ fn is_due(earlier: Option<u64>, now: u64, interval: u64) -> bool {
 /// GET the catalog without credentials and without following redirects.
 /// `Ok(None)` when the catalog has no usable entry for `plugin_id`.
 fn fetch_latest(url: &str, plugin_id: &str) -> Option<Option<String>> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout(CATALOG_WAIT)
-        .redirects(0)
-        .build();
+    let agent = crate::fetch::agent_for_url_no_redirects(url, CATALOG_WAIT).ok()?;
     let response = agent.get(url).call().ok()?;
     if response.status() != 200 {
         return None;
@@ -279,6 +286,21 @@ fn sync_or_sweep(plugin_id: &str, binary_name: &str, stale_caches: &[PathBuf], h
             let _ = install::sweep(home, plugin_id);
         }
     }
+}
+
+/// Call once on the normal CLI exit path when the caller has raw subcommand
+/// arguments. Quiet commands (`pair`, `_installer-catalog`) skip all update work.
+pub fn after_command_for_args<S: AsRef<str>>(
+    plugin_id: &str,
+    version: &str,
+    binary_name: &str,
+    stale_caches: &[PathBuf],
+    args: &[S],
+) {
+    if is_quiet_command(args) {
+        return;
+    }
+    after_command(plugin_id, version, binary_name, stale_caches);
 }
 
 /// Call once on the normal CLI exit path, after output is written. Skipped in

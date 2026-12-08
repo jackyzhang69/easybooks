@@ -367,7 +367,16 @@ fn login_writes_config_and_masks_key() {
         .join("user.json");
     assert!(slot.is_file(), "shared user.json should be written");
     let slot_raw = std::fs::read_to_string(&slot).expect("read user.json");
-    assert!(slot_raw.contains("jz_super_secret_value"));
+    assert!(slot_raw.contains("jz-sealed-v1"), "expected sealed slot: {slot_raw}");
+    assert!(!slot_raw.contains("jz_super_secret_value"));
+    let hw_uuid = jz_plugin_common::machine::resolve_hardware_uuid_in(
+        &home.path().join(".jackyzhang.app"),
+    )
+    .expect("resolve hardware uuid");
+    assert_eq!(
+        jz_plugin_common::machine::unseal_token(&hw_uuid, slot_raw.as_bytes()).as_deref(),
+        Some("jz_super_secret_value")
+    );
     let cfg = runtime_config_path(home.path());
     assert!(cfg.is_file(), "runtime config.json should be written");
     let cfg_raw = std::fs::read_to_string(&cfg).expect("read runtime config");
@@ -430,7 +439,16 @@ fn loads_legacy_easybooks_home_and_migrates_to_unified_runtime() {
         .join("token")
         .join("user.json");
     let slot_raw = std::fs::read_to_string(&slot).expect("read migrated user.json");
-    assert!(slot_raw.contains("jz_legacy_migrated_token"));
+    assert!(slot_raw.contains("jz-sealed-v1"), "expected sealed slot: {slot_raw}");
+    assert!(!slot_raw.contains("jz_legacy_migrated_token"));
+    let hw_uuid = jz_plugin_common::machine::resolve_hardware_uuid_in(
+        &home.path().join(".jackyzhang.app"),
+    )
+    .expect("resolve hardware uuid");
+    assert_eq!(
+        jz_plugin_common::machine::unseal_token(&hw_uuid, slot_raw.as_bytes()).as_deref(),
+        Some("jz_legacy_migrated_token")
+    );
 }
 
 #[test]
@@ -1436,7 +1454,16 @@ fn login_credentials_stdin_connects_and_persists_token() {
         .join("token")
         .join("user.json");
     let slot_raw = std::fs::read_to_string(&slot).expect("user.json written");
-    assert!(slot_raw.contains("jz_created_durable_token_abc"));
+    assert!(slot_raw.contains("jz-sealed-v1"), "expected sealed slot: {slot_raw}");
+    assert!(!slot_raw.contains("jz_created_durable_token_abc"));
+    let hw_uuid = jz_plugin_common::machine::resolve_hardware_uuid_in(
+        &home.path().join(".jackyzhang.app"),
+    )
+    .expect("resolve hardware uuid");
+    assert_eq!(
+        jz_plugin_common::machine::unseal_token(&hw_uuid, slot_raw.as_bytes()).as_deref(),
+        Some("jz_created_durable_token_abc")
+    );
     assert_eq!(persisted_base_url(home.path()), "http://192.168.1.69:8310");
 }
 

@@ -15,27 +15,46 @@ pub struct Conversation {
 impl Conversation {
     pub fn new(base: &str, product: &str, session: &str, admin: bool) -> Result<Self, ClientError> {
         crate::pair::validate_identifier(session).map_err(|_| ClientError::InvalidRequest)?;
-        if !matches!(
-            product,
-            "anychat"
-                | "anyknow"
-                | "anywrite"
-                | "anypdf"
-                | "anydoc"
-                | "anyweb"
-                | "easybooks"
-                | "formbro"
-        ) {
+        if !crate::pair::is_supported_pair_product(product) {
             return Err(ClientError::InvalidRequest);
         }
+        #[cfg(not(feature = "admin-plane"))]
+        if admin {
+            return Err(ClientError::InvalidRequest);
+        }
+        let base_url = {
+            let trimmed = base.trim_end_matches('/');
+            #[cfg(feature = "admin-plane")]
+            {
+                if admin {
+                    format!("{trimmed}/v1/admin/plugins/{product}/pair/{session}/a2a")
+                } else {
+                    format!("{trimmed}/v1/plugins/{product}/pair/{session}/a2a")
+                }
+            }
+            #[cfg(not(feature = "admin-plane"))]
+            {
+                format!("{trimmed}/v1/plugins/{product}/pair/{session}/a2a")
+            }
+        };
+        let actor = {
+            #[cfg(feature = "admin-plane")]
+            {
+                if admin {
+                    "admin"
+                } else {
+                    "user"
+                }
+            }
+            #[cfg(not(feature = "admin-plane"))]
+            {
+                "user"
+            }
+        };
         Ok(Self {
-            base: format!(
-                "{}/v1/{}plugins/{product}/pair/{session}/a2a",
-                base.trim_end_matches('/'),
-                if admin { "admin/" } else { "" }
-            ),
+            base: base_url,
             session: session.into(),
-            actor: if admin { "admin" } else { "user" }.into(),
+            actor: actor.into(),
             runtime: tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -353,22 +372,47 @@ mod tests {
 
     #[test]
     fn anyknow_uses_scoped_user_and_admin_routes() {
-        for (admin, prefix, actor) in [(false, "", "user"), (true, "admin/", "admin")] {
-            let conversation = Conversation::new(
+        let user_conv = Conversation::new(
+            "https://account.example.test/",
+            "anyknow",
+            "0123456789abcdef0123456789abcdef",
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            user_conv.base,
+            "https://account.example.test/v1/plugins/anyknow/pair/0123456789abcdef0123456789abcdef/a2a"
+        );
+        assert_eq!(user_conv.actor, "user");
+        assert_eq!(user_conv.session, "0123456789abcdef0123456789abcdef");
+
+        #[cfg(feature = "admin-plane")]
+        {
+            let admin_conv = Conversation::new(
                 "https://account.example.test/",
                 "anyknow",
                 "0123456789abcdef0123456789abcdef",
-                admin,
+                true,
             )
             .unwrap();
             assert_eq!(
-                conversation.base,
-                format!(
-                    "https://account.example.test/v1/{prefix}plugins/anyknow/pair/0123456789abcdef0123456789abcdef/a2a"
-                )
+                admin_conv.base,
+                "https://account.example.test/v1/admin/plugins/anyknow/pair/0123456789abcdef0123456789abcdef/a2a"
             );
-            assert_eq!(conversation.actor, actor);
-            assert_eq!(conversation.session, "0123456789abcdef0123456789abcdef");
+            assert_eq!(admin_conv.actor, "admin");
+        }
+
+        #[cfg(not(feature = "admin-plane"))]
+        {
+            assert!(matches!(
+                Conversation::new(
+                    "https://account.example.test/",
+                    "anyknow",
+                    "0123456789abcdef0123456789abcdef",
+                    true,
+                ),
+                Err(ClientError::InvalidRequest)
+            ));
         }
     }
 

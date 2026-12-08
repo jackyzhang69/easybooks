@@ -8,5 +8,5 @@
 pub mod resolve;
 
 pub use resolve::{
-    current_platform, detect_cache_status, redact_home, resolve_binary, CacheStatus,
+    binary_name, current_platform, detect_cache_status, redact_home, resolve_binary, CacheStatus,
 };

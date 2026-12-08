@@ -165,11 +165,10 @@ through one bundled CLI instead of touching the database or backend directly.
 
 ## Binary
 
-Prefer `$EASYBOOKS_BIN` if it points at a runnable `easybooks` binary. Otherwise
-use the canonical current package
-`~/.jackyzhang.app/plugins/easybooks/current/bin/<platform>/easybooks`
-(`easybooks.exe` on `win32-x64`); `<platform>` is `darwin-arm64`, `linux-x64` or
-`win32-x64`. `command -v easybooks` / PATH is last resort
+Resolve `easybooks` in this order (never trusting ambient `PATH` first):
+`$EASYBOOKS_BIN` -> `~/.jackyzhang.app/bin/easybooks` -> `~/.jackyzhang.app/plugins/easybooks/current/bin/<platform>/easybooks`
+(`easybooks.exe` on `win32-x64`; `<platform>` is `darwin-arm64`, `linux-x64` or
+`win32-x64`). On first run from a fresh host cache, run the packaged `bin/<platform>/easybooks` bootstrap stub once to materialize `current` and `~/.jackyzhang.app/bin/easybooks`. `command -v easybooks` / PATH is last resort
 only. Export `EASYBOOKS_BIN` once per session; every later command uses that path.
 
 ## Operating rules

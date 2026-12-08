@@ -18,12 +18,13 @@ if [ -f "$ROOT/bin/darwin-arm64/easybooks" ] || [ -f "$ROOT/bin/win32-x64/easybo
 import hashlib, json, pathlib, struct, sys
 root = pathlib.Path(sys.argv[1])
 runtime = json.loads((root / "runtime-manifest.json").read_text())
+is_slim = isinstance(runtime.get("bootstrap"), dict) and runtime["bootstrap"].get("schema") == "jz.plugin.bootstrap.v1"
 binary = runtime.get("binary") or {}
 if binary.get("verifyChecksum") is not True:
     raise SystemExit("verify-package: binary.verifyChecksum must be true when bins are present")
 errors = []
 for plat, entry in (binary.get("platforms") or {}).items():
-    rel = (entry or {}).get("entrypoint")
+    rel = (entry or {}).get("path") or (entry or {}).get("entrypoint")
     digest = (entry or {}).get("sha256")
     if not rel or not digest:
         errors.append(f"{plat}: missing entrypoint or sha256")
@@ -32,14 +33,15 @@ for plat, entry in (binary.get("platforms") or {}).items():
     if not artifact.is_file() or artifact.is_symlink():
         errors.append(f"{plat}: missing artifact {rel}")
         continue
-    actual = hashlib.sha256(artifact.read_bytes()).hexdigest()
-    if actual != digest:
-        errors.append(f"{plat}: sha256 drift")
-    sidecar = artifact.with_name(artifact.name + ".sha256")
-    if not sidecar.is_file() or sidecar.is_symlink():
-        errors.append(f"{plat}: missing sidecar {sidecar.name}")
-    elif sidecar.read_text().strip().split()[0] != digest:
-        errors.append(f"{plat}: sidecar does not match manifest sha256")
+    if not is_slim:
+        actual = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        if actual != digest:
+            errors.append(f"{plat}: sha256 drift")
+        sidecar = artifact.with_name(artifact.name + ".sha256")
+        if not sidecar.is_file() or sidecar.is_symlink():
+            errors.append(f"{plat}: missing sidecar {sidecar.name}")
+        elif sidecar.read_text().strip().split()[0] != digest:
+            errors.append(f"{plat}: sidecar does not match manifest sha256")
     if plat == "linux-x64":
         data = artifact.read_bytes()
         if data[:4] != b"\x7fELF" or len(data) < 20 or data[4] != 2 or data[5] != 1:
