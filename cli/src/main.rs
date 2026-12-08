@@ -651,8 +651,55 @@ enum GmailSub {
         #[arg(long = "dry-run", default_value_t = false)]
         dry_run: bool,
     },
-    /// Placeholder that only reports that native Gmail sync is not available yet; changes nothing.
-    Sync,
+    /// Fetch receipt candidates via canonical AnyMail and record them (with receipt attachments) idempotently; --dry-run previews without writing.
+    Sync(GmailSyncArgs),
+}
+
+#[derive(Args)]
+struct GmailSyncArgs {
+    /// Optional AnyMail local account id (defaults to the sole active Gmail account in AnyMail).
+    #[arg(long)]
+    account: Option<String>,
+    /// Mailbox or label scope forwarded to AnyMail (default: INBOX; ALL searches all Gmail).
+    #[arg(long)]
+    mailbox: Option<String>,
+    /// Optional Gmail search query forwarded to AnyMail (default: receipt OR invoice).
+    #[arg(long)]
+    query: Option<String>,
+    /// Maximum number of candidate messages to fetch (1..=50).
+    #[arg(long)]
+    limit: Option<u32>,
+    /// Opaque continuation token from a prior sync page.
+    #[arg(long = "page-token")]
+    page_token: Option<String>,
+    /// Optional default classification for extracted transactions.
+    #[arg(long, value_enum)]
+    classification: Option<Classification>,
+    /// Optional default category name for extracted transactions.
+    #[arg(long)]
+    category: Option<String>,
+    /// Preview extracted entries and planned attachments without writing to EasyBooks.
+    #[arg(long = "dry-run", default_value_t = false)]
+    dry_run: bool,
+    /// Skip uploading candidate receipt attachments after recording transactions.
+    #[arg(long = "no-attachments", default_value_t = false)]
+    no_attachments: bool,
+}
+
+impl GmailSyncArgs {
+    fn into_sync_args(self) -> gmail::SyncArgs {
+        gmail::SyncArgs {
+            account: self.account,
+            mailbox: self.mailbox,
+            query: self.query,
+            limit: self.limit,
+            page_token: self.page_token,
+            classification: self.classification.map(|c| c.as_str().to_string()),
+            category: self.category,
+            dry_run: self.dry_run,
+            no_attachments: self.no_attachments,
+        }
+    }
 }
 
 #[derive(Args)]
@@ -937,7 +984,7 @@ fn dispatch(command: Command, base_url_arg: Option<String>) -> Result<()> {
         },
         Command::Gmail(cmd) => match cmd.command {
             GmailSub::Record { json, dry_run } => gmail::record(&client, &json, dry_run),
-            GmailSub::Sync => gmail::sync(),
+            GmailSub::Sync(args) => gmail::sync(&client, args.into_sync_args()),
         },
         Command::Rules(cmd) => match cmd.command {
             RulesSub::List => rules::list(&client),

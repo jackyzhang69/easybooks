@@ -24,6 +24,61 @@ pub fn binary_name() -> &'static str {
     }
 }
 
+/// Bare binary name for AnyMail on the current OS (`.exe` suffix on Windows).
+pub fn anymail_binary_name() -> &'static str {
+    if cfg!(windows) {
+        "anymail.exe"
+    } else {
+        "anymail"
+    }
+}
+
+/// Resolve the canonical `anymail` binary for cross-plugin Gmail sync:
+///   1. `$ANYMAIL_BIN` (explicit override, e.g. in tests — fails closed if set
+///      to a non-existent path)
+///   2. `<home>/bin/anymail[.exe]` (canonical unified bin entry)
+///   3. `<home>/plugins/anymail/current/bin/<platform>/anymail[.exe]` (fallback)
+pub fn resolve_anymail_binary() -> anyhow::Result<PathBuf> {
+    if let Ok(explicit) = std::env::var("ANYMAIL_BIN") {
+        let trimmed = explicit.trim();
+        if !trimmed.is_empty() {
+            let p = PathBuf::from(trimmed);
+            if is_file(&p) {
+                return Ok(p);
+            }
+            anyhow::bail!(
+                "ANYMAIL_BIN points to a missing or non-file path: {}",
+                p.display()
+            );
+        }
+    }
+
+    let name = anymail_binary_name();
+    let plat = current_platform();
+    if let Ok(home) = jz_plugin_lifecycle::home::platform_home() {
+        let bin_entry = jz_plugin_lifecycle::home::plugin_bin_entry(&home, "anymail");
+        if is_file(&bin_entry) {
+            return Ok(bin_entry);
+        }
+        if let Some(plat) = plat {
+            let current = home
+                .join("plugins")
+                .join("anymail")
+                .join("current")
+                .join("bin")
+                .join(plat)
+                .join(name);
+            if is_file(&current) {
+                return Ok(current);
+            }
+        }
+    }
+
+    anyhow::bail!(
+        "anymail binary not found at ~/.jackyzhang.app/bin/{name} or ~/.jackyzhang.app/plugins/anymail/current/bin/<platform>/{name}; install or repair the AnyMail plugin first"
+    )
+}
+
 /// Plugin `<platform>` token for the running host, per contract §0.
 /// Returns `None` for an unsupported os/arch pair.
 pub fn current_platform() -> Option<&'static str> {
