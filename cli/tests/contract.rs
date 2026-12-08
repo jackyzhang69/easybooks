@@ -1498,3 +1498,46 @@ fn login_confirm_stdin_redeems_confirmation_token() {
 
     confirm_mock.assert();
 }
+
+#[test]
+fn cli_surface_and_compiled_binary_contain_no_admin_references() {
+    let admin_route = ["/v1/", "admin/"].concat();
+    let admin_slot = ["admin", ".json"].concat();
+
+    // Admin subcommand must not exist at all.
+    easybooks().args(["admin"]).assert().failure();
+    easybooks()
+        .args(["admin", "feedback", "list"])
+        .assert()
+        .failure();
+
+    // Help and commands --json must not mention admin routes or admin.json.
+    for args in [vec!["--help"], vec!["commands", "--json"]] {
+        let output = easybooks().args(&args).output().expect("run easybooks");
+        assert!(output.status.success(), "easybooks {args:?} failed");
+        let combined = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            !combined.contains(&admin_route),
+            "easybooks {args:?} leaked admin route"
+        );
+        assert!(
+            !combined.contains(&admin_slot),
+            "easybooks {args:?} leaked admin token slot"
+        );
+    }
+
+    // Compiled easybooks binary must contain zero /v1/admin/ or admin.json bytes.
+    let bin_path = assert_cmd::cargo::cargo_bin("easybooks");
+    let bytes = std::fs::read(&bin_path).expect("read compiled easybooks binary");
+    for needle in [admin_route.as_bytes(), admin_slot.as_bytes()] {
+        assert!(
+            !bytes.windows(needle.len()).any(|w| w == needle),
+            "compiled binary {} contains forbidden admin string",
+            bin_path.display()
+        );
+    }
+}

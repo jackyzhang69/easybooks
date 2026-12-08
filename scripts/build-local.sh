@@ -11,6 +11,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+source "$ROOT/scripts/export-release-rustflags.sh"
 
 TARGET="aarch64-apple-darwin"
 PLATFORM="darwin-arm64"

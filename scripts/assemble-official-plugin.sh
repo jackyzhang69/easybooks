@@ -3,6 +3,7 @@
 # Usage: assemble-official-plugin.sh <signed-stage-dir> <out-plugin-dir>
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/scripts/export-release-rustflags.sh"
 STAGE="${1:?signed stage dir}"
 OUT="${2:?output plugin dir}"
 rm -rf "$OUT"

@@ -1,4 +1,3 @@
-pub mod admin_feedback;
 pub mod clients;
 pub mod dashboard;
 pub mod feedback;
