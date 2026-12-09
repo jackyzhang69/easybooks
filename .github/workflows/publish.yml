@@ -167,61 +167,34 @@ jobs:
         run: bash scripts/official-plugin/sign-macos-cli.sh teardown
 
   sign-windows:
+    # Authenticode on the macOS runner (Jacky 2026-12-09: win11-151 only runs real-Windows work).
     needs: build-sign-macos
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: [self-hosted, macOS, ARM64]
     environment: windows-release
     permissions:
       contents: read
       id-token: write
     steps:
-      - name: Require Windows signing variables
-        shell: bash
-        env:
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          WINDOWS_TRUSTED_SIGNING_ENDPOINT: ${{ vars.WINDOWS_TRUSTED_SIGNING_ENDPOINT }}
-          WINDOWS_TRUSTED_SIGNING_ACCOUNT: ${{ vars.WINDOWS_TRUSTED_SIGNING_ACCOUNT }}
-          WINDOWS_TRUSTED_SIGNING_PROFILE: ${{ vars.WINDOWS_TRUSTED_SIGNING_PROFILE }}
-        run: |
-          set -euo pipefail
-          for n in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID WINDOWS_TRUSTED_SIGNING_ENDPOINT WINDOWS_TRUSTED_SIGNING_ACCOUNT WINDOWS_TRUSTED_SIGNING_PROFILE; do
-            if [ -z "${!n}" ]; then echo "::error::repo variable $n is empty; Windows Authenticode signing is required"; exit 1; fi
-          done
-
       - uses: actions/download-artifact@v4
         with:
           name: easybooks-stage-macos-signed
           path: stage
 
-      - uses: Azure/login@1384c340ab2dda50fed2bee3041d1d87018aa5e8
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
-      - shell: bash
-        run: printf 'stage\\cli-x86_64-pc-windows-gnu\\easybooks.exe\n' > windows-signing-catalog.txt
-
-      - uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
-        with:
-          endpoint: ${{ vars.WINDOWS_TRUSTED_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.WINDOWS_TRUSTED_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.WINDOWS_TRUSTED_SIGNING_PROFILE }}
-          files-catalog: ${{ github.workspace }}\windows-signing-catalog.txt
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          description: EasyBooks
-
-      - name: Verify Authenticode and bind signed bytes
-        shell: pwsh
+      - name: Authenticode-sign easybooks.exe (Azure Trusted Signing) and bind signed bytes
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          WINDOWS_TRUSTED_SIGNING_ENDPOINT: ${{ vars.WINDOWS_TRUSTED_SIGNING_ENDPOINT }}
+          WINDOWS_TRUSTED_SIGNING_ACCOUNT: ${{ vars.WINDOWS_TRUSTED_SIGNING_ACCOUNT }}
+          WINDOWS_TRUSTED_SIGNING_PROFILE: ${{ vars.WINDOWS_TRUSTED_SIGNING_PROFILE }}
         run: |
-          $exe = 'stage/cli-x86_64-pc-windows-gnu/easybooks.exe'
-          $sig = Get-AuthenticodeSignature -LiteralPath $exe
-          Write-Host "Authenticode Status=$($sig.Status) Signer=$($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid' -or $null -eq $sig.TimeStamperCertificate) { exit 1 }
-          (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLower() | Set-Content -NoNewline -Encoding ascii 'stage/windows-authenticode.sha256'
+          set -euo pipefail
+          for n in AZURE_CLIENT_ID AZURE_TENANT_ID WINDOWS_TRUSTED_SIGNING_ENDPOINT WINDOWS_TRUSTED_SIGNING_ACCOUNT WINDOWS_TRUSTED_SIGNING_PROFILE; do
+            if [ -z "${!n}" ]; then echo "::error::repo variable $n is empty; Windows Authenticode signing is required"; exit 1; fi
+          done
+          EXE=stage/cli-x86_64-pc-windows-gnu/easybooks.exe
+          /Users/jacky/.agents/platform-governance-src/governance/scripts/sign-windows-cli.sh sign "$EXE"
+          shasum -a 256 "$EXE" | cut -d' ' -f1 | tr -d '\n' > stage/windows-authenticode.sha256
 
       - uses: actions/upload-artifact@v4
         with:
@@ -259,6 +232,7 @@ jobs:
           grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/codesign.txt"
           grep -Eq '^CodeDirectory .*flags=.*runtime' "$RUNNER_TEMP/codesign.txt"
           codesign --verify --strict -R=notarized --check-notarization -v "$MAC"
+          /Users/jacky/.agents/platform-governance-src/governance/scripts/sign-windows-cli.sh verify "$WIN"
           test "$(shasum -a 256 "$WIN" | cut -d' ' -f1)" = "$(cat "$STAGE/windows-authenticode.sha256")"
           rm "$STAGE/windows-authenticode.sha256"
           python3 - "$WIN" <<'PY2'
