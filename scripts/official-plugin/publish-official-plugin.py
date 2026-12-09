@@ -491,7 +491,14 @@ def git_push_marketplace(marketplace: Path, catalog: str, version: str) -> None:
         ["git", "-C", str(marketplace), "commit", "-m", f"release({catalog}): {version}"],
         check=True,
     )
-    subprocess.run(["git", "-C", str(marketplace), "push", "origin", "HEAD"], check=True)
+    # Other products publish to the same marketplace concurrently; a push can lose
+    # the race ("fetch first"). Each release only touches its own catalog paths, so
+    # rebase onto the new tip and retry; a real conflict still fails the release.
+    for attempt in range(3):
+        if subprocess.run(["git", "-C", str(marketplace), "push", "origin", "HEAD:main"]).returncode == 0:
+            return
+        subprocess.run(["git", "-C", str(marketplace), "pull", "--rebase", "origin", "main"], check=True)
+    raise PublishError("marketplace push still rejected after 3 rebase retries")
 
 
 # Integrity gate: every hash the runtime manifest records must describe the

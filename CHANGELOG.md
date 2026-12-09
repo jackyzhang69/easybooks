@@ -1,3 +1,7 @@
+## 0.5.32
+
+- macOS binary Developer ID signed and notarized; Windows `easybooks.exe` Authenticode-signed (Azure Trusted Signing). Same features as 0.5.31.
+
 ## 0.5.31
 
 - Release workflow: desktop signing is mandatory again (plugin-policy "Desktop signing REQUIRED"). The macOS binary is Developer ID signed and notarized, `easybooks.exe` is Authenticode-signed through Azure Trusted Signing on the Windows runner, and the release and marketplace publish run only after both signatures verify on the exact bytes. The `SIGN_MACOS` switch is removed.

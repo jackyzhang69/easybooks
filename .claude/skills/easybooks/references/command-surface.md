@@ -1,7 +1,7 @@
 <!-- generated-by: assert-skill-surface.py ; do not edit -->
 # easybooks command reference
 
-Generated from `easybooks commands --json` (version `0.5.31`). Every public command is listed.
+Generated from `easybooks commands --json` (version `0.5.32`). Every public command is listed.
 
 ## Global options
 
