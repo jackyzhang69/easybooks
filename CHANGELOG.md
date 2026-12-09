@@ -1,3 +1,7 @@
+## 0.5.31
+
+- Release workflow: desktop signing is mandatory again (plugin-policy "Desktop signing REQUIRED"). The macOS binary is Developer ID signed and notarized, `easybooks.exe` is Authenticode-signed through Azure Trusted Signing on the Windows runner, and the release and marketplace publish run only after both signatures verify on the exact bytes. The `SIGN_MACOS` switch is removed.
+
 ## 0.5.28
 
 - Install and update through the shared `jz-plugin-lifecycle` crate (vendored at 594903882559d4a19a57efe41977129b5bd55253): `doctor --repair-install` makes the running package the only installed copy under `~/.jackyzhang.app/plugins/easybooks/` and removes older versions in the host plugin cache that supplied it; login, config and user data are kept. No backup tree is left.

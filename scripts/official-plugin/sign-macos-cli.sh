@@ -103,7 +103,7 @@ EOF
     test -f "$BIN"
     chmod +x "$BIN" || true
     codesign --force --options runtime --timestamp --keychain "$SIGN_KEYCHAIN" \
-      --sign "$SIGN_IDENTITY_HASH" "${ENTITLEMENTS[@]}" "$BIN"
+      --sign "$SIGN_IDENTITY_HASH" ${ENTITLEMENTS[@]+"${ENTITLEMENTS[@]}"} "$BIN"
     codesign --verify --strict --verbose=2 "$BIN"
     echo "sign-macos-cli: signed $BIN"
     ;;

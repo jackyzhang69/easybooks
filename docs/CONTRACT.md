@@ -250,8 +250,11 @@ Note: the published plugin's `skills/` is populated from `.claude/skills` by the
   capability labels only: `runs-on: [self-hosted, macOS, ARM64]`. Do not pin a named runner
   (`easybooks-plugin-signing`).
 - `.github/workflows/publish.yml` — on immutable `plugin-v*` tag, verify exact version/source,
-  build `aarch64-apple-darwin` + `x86_64-pc-windows-gnu` + `x86_64-unknown-linux-gnu` (zig + cargo-zigbuild, unsigned), require macOS signing/notarization,
-  and upload one signed stage plus checksum to the source-repository Release. It never pushes the
+  build `aarch64-apple-darwin` + `x86_64-pc-windows-gnu` + `x86_64-unknown-linux-gnu` (zig + cargo-zigbuild),
+  Developer ID sign + notarize the macOS binary, Authenticode-sign `easybooks.exe` (Azure Trusted Signing,
+  `[self-hosted, Windows, X64]`, environment `windows-release`), verify both on the exact bytes in
+  `finalize-and-publish`, and only then upload one signed stage plus checksum to the source-repository Release.
+  Signing is mandatory; there is no unsigned lane. Manual dispatch is a signing rehearsal that never publishes. It never pushes the
   marketplace. Same capability labels as CI. Keep the deploy concurrency group
   `easybooks-plugin-${{ github.ref }}`.
 - Marketplace publication consumes the verified source Release, assembles all pending plugin

@@ -21,8 +21,15 @@ import sys
 REQUIRED: dict[str, tuple[str, tuple[str, ...]]] = {
     "easybooks": (
         "jackyzhang69/easybooks",
-        # Desktop signing is waived (plugin-policy.md): no Apple secrets required.
-        ("PLUGINS_REPO_DEPLOY_KEY",),
+        (
+            "PLUGINS_REPO_DEPLOY_KEY",
+            "APPLE_ID",
+            "APPLE_APP_SPECIFIC_PASSWORD",
+            "APPLE_TEAM_ID",
+            "APPLE_SIGNING_IDENTITY",
+            "CSC_LINK",
+            "CSC_KEY_PASSWORD",
+        ),
     ),
     "anychat": (
         "jackyzhang69/anychat",
@@ -67,24 +74,38 @@ REQUIRED: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
+# Repo variable names required for Windows Authenticode signing (plugin-policy.md
+# "Desktop signing REQUIRED"). A tag without them would fail in sign-windows.
+REQUIRED_VARIABLES: dict[str, tuple[str, ...]] = {
+    "easybooks": (
+        "AZURE_CLIENT_ID",
+        "AZURE_TENANT_ID",
+        "AZURE_SUBSCRIPTION_ID",
+        "WINDOWS_TRUSTED_SIGNING_ENDPOINT",
+        "WINDOWS_TRUSTED_SIGNING_ACCOUNT",
+        "WINDOWS_TRUSTED_SIGNING_PROFILE",
+    ),
+}
+
+
 class PreflightError(SystemExit):
     def __init__(self, message: str) -> None:
         super().__init__(2)
         print(f"preflight-official-plugin-release: {message}", file=sys.stderr)
 
 
-def list_secret_names(repo: str) -> set[str]:
+def list_secret_names(repo: str, kind: str = "secret") -> set[str]:
     proc = subprocess.run(
-        ["gh", "secret", "list", "--repo", repo, "--json", "name"],
+        ["gh", kind, "list", "--repo", repo, "--json", "name"],
         capture_output=True,
         text=True,
     )
     if proc.returncode != 0:
-        raise PreflightError(f"gh secret list failed for {repo}")
+        raise PreflightError(f"gh {kind} list failed for {repo}")
     try:
         payload = json.loads(proc.stdout or "[]")
     except json.JSONDecodeError as exc:
-        raise PreflightError("gh secret list returned non-JSON") from exc
+        raise PreflightError(f"gh {kind} list returned non-JSON") from exc
     names = set()
     if isinstance(payload, list):
         for item in payload:
@@ -114,6 +135,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.repo:
             repo = args.repo
         preflight(repo, required)
+        variables = REQUIRED_VARIABLES.get(args.plugin_id, ())
+        missing = [n for n in variables if n not in list_secret_names(repo, "variable")]
+        if missing:
+            raise PreflightError(f"{repo} missing variable names: {', '.join(missing)}")
         return 0
     if args.repo and args.secrets:
         preflight(args.repo, tuple(args.secrets))

@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-sign:
+  build-sign-macos:
     runs-on: [self-hosted, macOS, ARM64]
     permissions:
       contents: write
@@ -19,10 +19,9 @@ jobs:
       VERSION: ${{ github.ref_name }}
       STAGE: /tmp/easybooks-plugin-build-stage
       IS_TAG: ${{ github.event_name == 'push' }}
-      # Desktop signing is waived (plugin-policy.md "Desktop signing waived"):
-      # releases ship unsigned and un-notarized. Set to "true" to re-enable the
-      # macOS codesign, notarize and keychain steps below.
-      SIGN_MACOS: "false"
+      # Desktop signing is required (plugin-policy.md "Desktop signing REQUIRED",
+      # 2026-12-05): macOS is Developer ID signed + notarized here, Windows is
+      # Authenticode-signed in sign-windows, and finalize publishes only after both.
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -69,7 +68,6 @@ jobs:
           "$HOME/.cargo/bin/cargo" zigbuild --locked --release --target x86_64-unknown-linux-gnu --bin easybooks
 
       - name: Require signing configuration
-        if: env.SIGN_MACOS == 'true'
         env:
           CODESIGN_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -98,7 +96,6 @@ jobs:
           fi
 
       - name: Bootstrap isolated signing keychain
-        if: env.SIGN_MACOS == 'true'
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -136,7 +133,6 @@ jobs:
           bash "$GOV/governance/scripts/official-plugin/release-lane-preflight.sh" easybooks "$STAGED" "$receipt"
 
       - name: Sign macOS CLI in stage
-        if: env.SIGN_MACOS == 'true'
         run: |
           set -euo pipefail
           bash scripts/official-plugin/sign-macos-cli.sh sign "$STAGE/cli-aarch64-apple-darwin/easybooks"
@@ -151,7 +147,6 @@ jobs:
           fi
 
       - name: Notarize macOS binary
-        if: env.SIGN_MACOS == 'true'
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -159,6 +154,125 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/official-plugin/sign-macos-cli.sh notarize "$STAGE/cli-aarch64-apple-darwin/easybooks"
+
+      - name: Upload macOS-signed stage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: easybooks-stage-macos-signed
+          path: /tmp/easybooks-plugin-build-stage/
+          retention-days: 1
+
+      - name: Teardown isolated signing keychain
+        if: always()
+        run: bash scripts/official-plugin/sign-macos-cli.sh teardown
+
+  sign-windows:
+    needs: build-sign-macos
+    runs-on: [self-hosted, Windows, X64]
+    environment: windows-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Require Windows signing variables
+        shell: bash
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          WINDOWS_TRUSTED_SIGNING_ENDPOINT: ${{ vars.WINDOWS_TRUSTED_SIGNING_ENDPOINT }}
+          WINDOWS_TRUSTED_SIGNING_ACCOUNT: ${{ vars.WINDOWS_TRUSTED_SIGNING_ACCOUNT }}
+          WINDOWS_TRUSTED_SIGNING_PROFILE: ${{ vars.WINDOWS_TRUSTED_SIGNING_PROFILE }}
+        run: |
+          set -euo pipefail
+          for n in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID WINDOWS_TRUSTED_SIGNING_ENDPOINT WINDOWS_TRUSTED_SIGNING_ACCOUNT WINDOWS_TRUSTED_SIGNING_PROFILE; do
+            if [ -z "${!n}" ]; then echo "::error::repo variable $n is empty; Windows Authenticode signing is required"; exit 1; fi
+          done
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: easybooks-stage-macos-signed
+          path: stage
+
+      - uses: Azure/login@1384c340ab2dda50fed2bee3041d1d87018aa5e8
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - shell: bash
+        run: printf 'stage\\cli-x86_64-pc-windows-gnu\\easybooks.exe\n' > windows-signing-catalog.txt
+
+      - uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
+        with:
+          endpoint: ${{ vars.WINDOWS_TRUSTED_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.WINDOWS_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.WINDOWS_TRUSTED_SIGNING_PROFILE }}
+          files-catalog: ${{ github.workspace }}\windows-signing-catalog.txt
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: EasyBooks
+
+      - name: Verify Authenticode and bind signed bytes
+        shell: pwsh
+        run: |
+          $exe = 'stage/cli-x86_64-pc-windows-gnu/easybooks.exe'
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe
+          Write-Host "Authenticode Status=$($sig.Status) Signer=$($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid' -or $null -eq $sig.TimeStamperCertificate) { exit 1 }
+          (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLower() | Set-Content -NoNewline -Encoding ascii 'stage/windows-authenticode.sha256'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: easybooks-stage-signed
+          path: stage/
+          retention-days: 1
+
+  finalize-and-publish:
+    needs: sign-windows
+    runs-on: [self-hosted, macOS, ARM64]
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.ref_name }}
+      STAGE: /tmp/easybooks-plugin-build-stage
+      IS_TAG: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+
+      - name: Clear stage directory
+        run: rm -rf "$STAGE"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: easybooks-stage-signed
+          path: /tmp/easybooks-plugin-build-stage
+
+      - name: Verify both signatures on the exact bytes
+        run: |
+          set -euo pipefail
+          MAC="$STAGE/cli-aarch64-apple-darwin/easybooks"
+          WIN="$STAGE/cli-x86_64-pc-windows-gnu/easybooks.exe"
+          chmod +x "$MAC" "$STAGE/cli-x86_64-unknown-linux-gnu/easybooks"
+          codesign -dvv "$MAC" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+          grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/codesign.txt"
+          grep -Eq '^CodeDirectory .*flags=.*runtime' "$RUNNER_TEMP/codesign.txt"
+          codesign --verify --strict -R=notarized --check-notarization -v "$MAC"
+          test "$(shasum -a 256 "$WIN" | cut -d' ' -f1)" = "$(cat "$STAGE/windows-authenticode.sha256")"
+          rm "$STAGE/windows-authenticode.sha256"
+          python3 - "$WIN" <<'PY2'
+          import struct, sys
+          d = open(sys.argv[1], "rb").read()
+          pe = struct.unpack_from("<I", d, 0x3C)[0]
+          assert d[pe:pe + 4] == b"PE\0\0", "not a PE file"
+          opt = pe + 24
+          magic = struct.unpack_from("<H", d, opt)[0]
+          dirs = opt + (112 if magic == 0x20B else 96)
+          off, size = struct.unpack_from("<II", d, dirs + 4 * 8)
+          assert off and size, "PE certificate table is empty: easybooks.exe is not Authenticode-signed"
+          print(f"PE certificate table offset={off} size={size}")
+          PY2
 
       - name: Seal immutable stage
         run: |
@@ -171,6 +285,13 @@ jobs:
             tar czf easybooks-cli-signed-stage.tar.gz cli-aarch64-apple-darwin cli-x86_64-pc-windows-gnu cli-x86_64-unknown-linux-gnu
             shasum -a 256 easybooks-cli-signed-stage.tar.gz > easybooks-cli-signed-stage.tar.gz.sha256
           )
+
+      - name: Signed-tree release-lane preflight
+        run: |
+          set -euo pipefail
+          bash scripts/assemble-official-plugin.sh "$STAGE" "$RUNNER_TEMP/easybooks-signed-plugin"
+          GOV=/Users/jacky/.agents/platform-governance-src
+          bash "$GOV/governance/scripts/official-plugin/release-lane-preflight.sh" easybooks "$RUNNER_TEMP/easybooks-signed-plugin" "$RUNNER_TEMP/easybooks-signed-receipt.json"
 
       - name: Publish source-provenance release
         if: env.IS_TAG == 'true'
@@ -209,7 +330,3 @@ jobs:
             --staged "$RUNNER_TEMP/easybooks-cli" \
             --marketplace "$RUNNER_TEMP/plugins-repo" \
             --apply --git-push
-
-      - name: Teardown isolated signing keychain
-        if: always() && env.SIGN_MACOS == 'true'
-        run: bash scripts/official-plugin/sign-macos-cli.sh teardown
