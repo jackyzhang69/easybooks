@@ -280,3 +280,69 @@ fn product_jwt_debug_masks_token() {
     assert!(!rendered.contains("eyJsecret"));
     assert!(rendered.contains("[REDACTED]"));
 }
+
+#[test]
+fn exchange_sends_machine_headers() {
+    test_env::with_home("jz_test_machine_headers", |_tmp, mut server| {
+        let issuer = server.url();
+        let jwt = make_test_jwt("anychat", &issuer, 120);
+        let current = crate::machine::current_machine();
+        let mock = server
+            .mock("POST", "/v1/token/exchange")
+            .match_header("X-JZ-Machine-Id", current.machine_id.as_str())
+            .match_header("X-JZ-Device-Label", current.label.as_str())
+            .match_header("X-JZ-Client-Kind", "plugin")
+            .with_status(200)
+            .with_body(format!(r#"{{"access_token":"{jwt}"}}"#))
+            .create();
+        let product = exchange(&IDENTITY, &issuer).unwrap();
+        mock.assert();
+        assert_eq!(product.token, jwt);
+        assert_eq!(current.machine_id.len(), 64);
+    });
+}
+
+#[test]
+fn exchange_parses_device_swap_cooldown_and_upgrade_required() {
+    test_env::with_home("jz_test_cooldown", |_tmp, mut server| {
+        let issuer = server.url();
+        let mock = server
+            .mock("POST", "/v1/token/exchange")
+            .with_status(403)
+            .with_body(
+                r#"{"error":{"code":"device_swap_cooldown","message":"swap cooldown active","details":{"cooldown_until":"2026-12-31T00:00:00Z"}}}"#,
+            )
+            .create();
+        let err = exchange(&IDENTITY, &issuer).unwrap_err();
+        mock.assert();
+        match err {
+            AuthError::DeviceSwapCooldown {
+                message,
+                cooldown_until,
+            } => {
+                assert_eq!(message, "swap cooldown active");
+                assert_eq!(cooldown_until.as_deref(), Some("2026-12-31T00:00:00Z"));
+            }
+            other => panic!("expected DeviceSwapCooldown, got {other:?}"),
+        }
+    });
+
+    test_env::with_home("jz_test_upgrade_required", |_tmp, mut server| {
+        let issuer = server.url();
+        let mock = server
+            .mock("POST", "/v1/token/exchange")
+            .with_status(426)
+            .with_body(
+                r#"{"error":{"code":"client_upgrade_required","message":"please upgrade plugin"}}"#,
+            )
+            .create();
+        let err = exchange(&IDENTITY, &issuer).unwrap_err();
+        mock.assert();
+        match err {
+            AuthError::ClientUpgradeRequired { message } => {
+                assert_eq!(message, "please upgrade plugin");
+            }
+            other => panic!("expected ClientUpgradeRequired, got {other:?}"),
+        }
+    });
+}

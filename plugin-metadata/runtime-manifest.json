@@ -1,22 +1,78 @@
 {
-  "version": 3,
+  "schema_version": "3",
+  "product": "easybooks",
+  "version": "0.5.31",
+  "source_sha": "0000000000000000000000000000000000000000",
+  "release": {
+    "host": "github-releases",
+    "repo": "jackyzhang69/plugins",
+    "tag": "easybooks-v0.5.31"
+  },
+  "platforms": {
+    "darwin-arm64": {
+      "path": "bin/darwin-arm64/easybooks",
+      "entrypoint": "bin/darwin-arm64/easybooks",
+      "asset": "easybooks-darwin-arm64"
+    },
+    "win32-x64": {
+      "path": "bin/win32-x64/easybooks.exe",
+      "entrypoint": "bin/win32-x64/easybooks.exe",
+      "asset": "easybooks-win32-x64.exe"
+    },
+    "linux-x64": {
+      "path": "bin/linux-x64/easybooks",
+      "entrypoint": "bin/linux-x64/easybooks",
+      "asset": "easybooks-linux-x64"
+    }
+  },
   "binary": {
     "name": "easybooks",
+    "release": {
+      "host": "github-releases",
+      "repo": "jackyzhang69/plugins",
+      "tag": "easybooks-v0.5.31"
+    },
     "platforms": {
       "darwin-arm64": {
-        "entrypoint": "bin/darwin-arm64/easybooks"
+        "path": "bin/darwin-arm64/easybooks",
+        "entrypoint": "bin/darwin-arm64/easybooks",
+        "asset": "easybooks-darwin-arm64"
       },
       "win32-x64": {
-        "entrypoint": "bin/win32-x64/easybooks.exe"
+        "path": "bin/win32-x64/easybooks.exe",
+        "entrypoint": "bin/win32-x64/easybooks.exe",
+        "asset": "easybooks-win32-x64.exe"
       },
       "linux-x64": {
-        "entrypoint": "bin/linux-x64/easybooks"
+        "path": "bin/linux-x64/easybooks",
+        "entrypoint": "bin/linux-x64/easybooks",
+        "asset": "easybooks-linux-x64"
       }
     },
     "resolutionOrder": ["${platform}-${arch}"],
     "fallbackBehavior": "fail",
     "verifyChecksum": true,
     "binaryOverrideEnvVar": "EASYBOOKS_BIN"
+  },
+  "bootstrap": {
+    "schema": "jz.plugin.bootstrap.v1",
+    "stubs": {
+      "darwin-arm64": {
+        "path": "bin/darwin-arm64/easybooks",
+        "sha256": "staged-by-slim-projection",
+        "size": 0
+      },
+      "win32-x64": {
+        "path": "bin/win32-x64/easybooks.exe",
+        "sha256": "staged-by-slim-projection",
+        "size": 0
+      },
+      "linux-x64": {
+        "path": "bin/linux-x64/easybooks",
+        "sha256": "staged-by-slim-projection",
+        "size": 0
+      }
+    }
   },
   "configHome": {
     "darwin": "${HOME}/.jackyzhang.app/easybooks",

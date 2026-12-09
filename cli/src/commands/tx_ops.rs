@@ -86,18 +86,7 @@ pub fn attach_receipt(client: &ApiClient, transaction_id: &str, file: &str) -> R
     })?;
 
     let bytes = std::fs::read(path).with_context(|| format!("reading receipt file: {}", file))?;
-    let content_base64 = BASE64.encode(&bytes);
-
-    let body = json!({
-        "filename": filename,
-        "content_type": content_type,
-        "content_base64": content_base64,
-    });
-    let api_path = format!(
-        "/api/integrations/transactions/{}/receipt",
-        encode_segment(transaction_id)
-    );
-    let resp = client.post(&api_path, &body)?;
+    let resp = upload_receipt_bytes(client, transaction_id, &filename, content_type, &bytes)?;
 
     // Surface the receipt_url prominently when the backend returns one; always
     // echo the full response so nothing is hidden.
@@ -109,6 +98,69 @@ pub fn attach_receipt(client: &ApiClient, transaction_id: &str, file: &str) -> R
         Some(url) => output::print_json(&json!({ "receipt_url": url, "response": resp })),
         None => output::print_json(&resp),
     }
+}
+
+/// Shared upload boundary used by both `tx attach-receipt` and `gmail sync`.
+/// Enforces the 10 MiB local ceiling and posts `{filename, content_type, content_base64}`
+/// to `POST /api/integrations/transactions/{id}/receipt`.
+pub fn upload_receipt_bytes(
+    client: &ApiClient,
+    transaction_id: &str,
+    filename: &str,
+    content_type: &str,
+    bytes: &[u8],
+) -> Result<serde_json::Value> {
+    if transaction_id.trim().is_empty() {
+        return Err(anyhow!("transaction_id is required"));
+    }
+    if bytes.len() as u64 > MAX_RECEIPT_BYTES {
+        return Err(anyhow!(
+            "receipt {:?} is {:.2} MB which exceeds the 10 MB limit",
+            filename,
+            bytes.len() as f64 / (1024.0 * 1024.0),
+        ));
+    }
+    let content_base64 = BASE64.encode(bytes);
+    let body = json!({
+        "filename": filename,
+        "content_type": content_type,
+        "content_base64": content_base64,
+    });
+    let api_path = format!(
+        "/api/integrations/transactions/{}/receipt",
+        encode_segment(transaction_id)
+    );
+    client.post(&api_path, &body)
+}
+
+/// Resolve a supported receipt MIME type from filename extension first, falling
+/// back to a declared MIME type when it is one of the allowed receipt types.
+pub fn resolve_receipt_content_type(
+    filename: &str,
+    declared_content_type: Option<&str>,
+) -> Option<&'static str> {
+    if let Some(ct) = guess_content_type(filename) {
+        return Some(ct);
+    }
+    let declared = declared_content_type?
+        .split(';')
+        .next()?
+        .trim()
+        .to_ascii_lowercase();
+    match declared.as_str() {
+        "image/png" => Some("image/png"),
+        "image/jpeg" | "image/jpg" => Some("image/jpeg"),
+        "image/gif" => Some("image/gif"),
+        "image/webp" => Some("image/webp"),
+        "image/heic" => Some("image/heic"),
+        "image/heif" => Some("image/heif"),
+        "application/pdf" => Some("application/pdf"),
+        _ => None,
+    }
+}
+
+pub fn max_receipt_bytes() -> u64 {
+    MAX_RECEIPT_BYTES
 }
 
 /// Validate the reclassify label is one of the three deductibility classes.

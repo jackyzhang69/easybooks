@@ -37,8 +37,21 @@ fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid pair host state")
 }
 
+pub(crate) fn is_valid_host_owner(plugin: &str) -> bool {
+    if pair::is_supported_pair_product(plugin) {
+        return true;
+    }
+    #[cfg(feature = "admin-plane")]
+    {
+        if plugin == "plugin-admin" {
+            return true;
+        }
+    }
+    false
+}
+
 fn directory(plugin: &str) -> io::Result<PathBuf> {
-    if !matches!(plugin, "anychat" | "plugin-admin") {
+    if !is_valid_host_owner(plugin) {
         return Err(invalid());
     }
     let home = Home::resolve()?;
@@ -79,17 +92,7 @@ pub fn decorate_generation(
     ) {
         return Err(invalid());
     }
-    if !matches!(
-        product,
-        "anychat"
-            | "anyknow"
-            | "anywrite"
-            | "anypdf"
-            | "anydoc"
-            | "anyweb"
-            | "easybooks"
-            | "formbro"
-    ) {
+    if !pair::is_supported_pair_product(product) {
         return Err(invalid());
     }
     let dir = directory(plugin)?;
@@ -124,17 +127,7 @@ fn read_receipt(dir: &std::path::Path, key: &str) -> io::Result<Receipt> {
     pair::validate_identifier(&receipt.session).map_err(|_| invalid())?;
     pair::validate_identifier(&receipt.revision).map_err(|_| invalid())?;
     if key != format!("{}-{}", receipt.product, receipt.session)
-        || !matches!(
-            receipt.product.as_str(),
-            "anychat"
-                | "anyknow"
-                | "anywrite"
-                | "anypdf"
-                | "anydoc"
-                | "anyweb"
-                | "easybooks"
-                | "formbro"
-        )
+        || !pair::is_supported_pair_product(&receipt.product)
         || !matches!(
             receipt.phase.as_str(),
             "active" | "needs_human" | "offline" | "closed" | "expired"
@@ -192,10 +185,21 @@ fn output_markers(value: &Value) -> Vec<Value> {
 }
 
 fn continuation(plugin: &str, receipt: &Receipt) -> Value {
-    let route = if plugin == "anychat" {
-        "AnyChat pair next"
-    } else {
-        "plugin-admin pair receive"
+    let route: String = {
+        #[cfg(feature = "admin-plane")]
+        if plugin == "plugin-admin" {
+            "plugin-admin pair receive".to_owned()
+        } else if plugin == "anychat" {
+            "AnyChat pair next".to_owned()
+        } else {
+            format!("{plugin} pair next")
+        }
+        #[cfg(not(feature = "admin-plane"))]
+        if plugin == "anychat" {
+            "AnyChat pair next".to_owned()
+        } else {
+            format!("{plugin} pair next")
+        }
     };
     json!({
         "decision": "block",
@@ -311,16 +315,7 @@ mod tests {
         // The host continuation/receipt allowlist, the receiver allowlist and
         // the A2A session router must name the same products; a product
         // registered in one place only is a half-finished registration.
-        for product in [
-            "anychat",
-            "anyknow",
-            "anywrite",
-            "anypdf",
-            "anydoc",
-            "anyweb",
-            "easybooks",
-            "formbro",
-        ] {
+        for product in pair::SUPPORTED_PAIR_PRODUCTS {
             #[cfg(feature = "pair-a2a")]
             assert!(
                 crate::pair_a2a_session::Conversation::new(

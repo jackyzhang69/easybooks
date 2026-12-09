@@ -20,7 +20,7 @@ pub struct Lease {
 }
 
 fn path(plugin: &str, host: &str) -> io::Result<PathBuf> {
-    if !matches!(plugin, "anychat" | "plugin-admin") || host.is_empty() || host.len() > 256 {
+    if !crate::pair_host::is_valid_host_owner(plugin) || host.is_empty() || host.len() > 256 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "invalid receiver owner",
@@ -70,17 +70,7 @@ pub fn begin_current(plugin: &str, product: &str, session: &str) -> io::Result<L
 pub fn begin(plugin: &str, host: &str, product: &str, session: &str) -> io::Result<Lease> {
     pair::validate_identifier(session)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid session"))?;
-    if !matches!(
-        product,
-        "anychat"
-            | "anyknow"
-            | "anywrite"
-            | "anypdf"
-            | "anydoc"
-            | "anyweb"
-            | "easybooks"
-            | "formbro"
-    ) {
+    if !pair::is_supported_pair_product(product) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "invalid product",
@@ -158,16 +148,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::env::set_var("JACKYZHANG_APP_HOME", dir.path());
         let session = "a".repeat(32);
-        for product in [
-            "anychat",
-            "anyknow",
-            "anywrite",
-            "anypdf",
-            "anydoc",
-            "anyweb",
-            "easybooks",
-            "formbro",
-        ] {
+        for product in pair::SUPPORTED_PAIR_PRODUCTS {
             assert!(
                 begin("anychat", "host-one", product, &session).is_ok(),
                 "receiver allowlist rejects {product}"

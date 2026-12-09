@@ -25,13 +25,19 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use std::cell::RefCell;
+
+use crate::fetch::{self, FetchError, FetchPolicy};
+use crate::release::CliAsset;
 use crate::update::version_less;
 
 const LOCK_NAME: &str = ".install.lock";
 const LOCK_STALE_AFTER: Duration = Duration::from_secs(600);
 const RUNNING_PREFIX: &str = ".running-";
 const STALE_OUTGOING_PREFIX: &str = ".outgoing-stale-";
-const TOP_LEVEL_SKIPPED: [&str; 3] = ["incoming", "outgoing", "current"];
+/// Not package content: our own switch names, plus Claude Code's `.in_use` marker that the
+/// host writes into every cached plugin version directory.
+const TOP_LEVEL_SKIPPED: [&str; 4] = ["incoming", "outgoing", "current", ".in_use"];
 const MAX_DEPTH: usize = 64;
 const MANIFEST_MAX_BYTES: u64 = 1 << 20;
 
@@ -101,7 +107,7 @@ pub fn platform_id() -> &'static str {
     }
 }
 
-fn binary_file_name(binary_name: &str) -> String {
+pub(crate) fn binary_file_name(binary_name: &str) -> String {
     if cfg!(windows) && !binary_name.ends_with(".exe") {
         format!("{binary_name}.exe")
     } else {
@@ -168,10 +174,7 @@ fn lstat(path: &Path) -> io::Result<Option<Metadata>> {
 }
 
 /// A Unix symlink, or on Windows any reparse point.
-fn is_link(meta: &Metadata) -> bool {
-    if meta.file_type().is_symlink() {
-        return true;
-    }
+pub(crate) fn is_link(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -180,14 +183,14 @@ fn is_link(meta: &Metadata) -> bool {
             return true;
         }
     }
-    false
+    meta.file_type().is_symlink()
 }
 
-fn is_real_dir(path: &Path) -> bool {
+pub(crate) fn is_real_dir(path: &Path) -> bool {
     matches!(lstat(path), Ok(Some(meta)) if meta.is_dir() && !is_link(&meta))
 }
 
-fn is_regular_file(path: &Path) -> bool {
+pub(crate) fn is_regular_file(path: &Path) -> bool {
     matches!(lstat(path), Ok(Some(meta)) if meta.is_file() && !is_link(&meta))
 }
 
@@ -204,7 +207,7 @@ fn running_exe() -> Option<PathBuf> {
     std::env::current_exe().ok().and_then(|exe| canon(&exe))
 }
 
-fn valid_plugin_id(id: &str) -> bool {
+pub(crate) fn valid_plugin_id(id: &str) -> bool {
     let mut chars = id.chars();
     matches!(chars.next(), Some(first) if first.is_ascii_alphanumeric())
         && id.len() <= 64
@@ -228,7 +231,7 @@ fn is_triple_version(name: &str) -> bool {
             .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
 }
 
-fn read_small_json(path: &Path) -> Option<serde_json::Value> {
+pub(crate) fn read_small_json(path: &Path) -> Option<serde_json::Value> {
     let meta = lstat(path).ok()??;
     if !meta.is_file() || is_link(&meta) || meta.len() > MANIFEST_MAX_BYTES {
         return None;
@@ -446,11 +449,14 @@ fn lock_is_stale(meta: &Metadata) -> bool {
 }
 
 fn unique_suffix() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
     let nanos = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map(|d| d.subsec_nanos())
         .unwrap_or(0);
-    format!("{}-{nanos}", std::process::id())
+    format!("{}-{nanos}-{seq}", std::process::id())
 }
 
 /// Non-blocking: a held lock is `Busy`, never waited on. A lock older than ten
@@ -495,14 +501,277 @@ fn acquire_lock(root: &Path) -> Result<InstallLock, InstallError> {
 
 // ------------------------------------------------------------------- guards
 
-/// `plugins/` and `plugins/<id>/` must be real directories; created when absent.
+/// `ensure_directory_chain` verifies that an absolute path has no `.` or `..`
+/// segments and that every existing ancestor/component is a real directory
+/// (never a symlink/reparse point or regular file).
+pub fn ensure_directory_chain(path: &Path) -> Result<(), InstallError> {
+    if !path.is_absolute() {
+        return Err(InstallError::Io(format!(
+            "platform home must be an absolute path: {}",
+            path.display()
+        )));
+    }
+    let mut current = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Prefix(prefix) => current.push(prefix.as_os_str()),
+            Component::RootDir => current.push(component.as_os_str()),
+            Component::Normal(name) => {
+                current.push(name);
+                match lstat(&current) {
+                    Ok(None) => {}
+                    Ok(Some(meta)) => {
+                        if is_link(&meta) {
+                            if is_macos_system_root_link(&current) {
+                                continue;
+                            }
+                            return Err(InstallError::Io(format!(
+                                "{} must be a real directory, not a link",
+                                current.display()
+                            )));
+                        }
+                        if !meta.is_dir() {
+                            return Err(InstallError::Io(format!(
+                                "{} is not a directory",
+                                current.display()
+                            )));
+                        }
+                    }
+                    Err(error) => return Err(io_err("inspecting directory chain", &error)),
+                }
+            }
+            Component::CurDir | Component::ParentDir => {
+                return Err(InstallError::Io(format!(
+                    "path contains an unsafe component: {}",
+                    path.display()
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn is_macos_system_root_link(path: &Path) -> bool {
+    let expected_target = match path.to_str() {
+        Some("/var") => "private/var",
+        Some("/tmp") => "private/tmp",
+        _ => return false,
+    };
+    fs::read_link(path).is_ok_and(|target| target == Path::new(expected_target))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn is_macos_system_root_link(_path: &Path) -> bool {
+    false
+}
+
+/// Reject credential files or directories at the top level of a package tree
+/// (`token`, `user.json`, `jz.json`, `.env`, `.env.*`, and the admin slot file).
+/// Symlinks are ignored because `copy_tree` never copies links.
+pub fn reject_credentials(dir: &Path) -> Result<(), InstallError> {
+    let entries = fs::read_dir(dir)
+        .map_err(|error| InstallError::InvalidPackage(format!("cannot read package: {error}")))?;
+    for entry in entries {
+        let entry = entry.map_err(|error| {
+            InstallError::InvalidPackage(format!("cannot read package entry: {error}"))
+        })?;
+        let meta = match lstat(&entry.path()) {
+            Ok(Some(meta)) => meta,
+            Ok(None) => continue,
+            Err(error) => return Err(io_err("inspecting package entry", &error)),
+        };
+        if is_link(&meta) {
+            continue;
+        }
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let is_admin_slot = name
+            .strip_suffix(".json")
+            .is_some_and(|stem| stem.as_bytes() == [b'a', b'd', b'm', b'i', b'n']);
+        if matches!(name.as_ref(), "token" | "user.json" | "jz.json" | ".env")
+            || name.starts_with(".env.")
+            || is_admin_slot
+        {
+            return Err(InstallError::CredentialInPackage);
+        }
+    }
+    Ok(())
+}
+
+/// The package's `source_sha`, when it is usable as a single directory name.
+pub fn package_source_sha(package: &Path) -> Option<String> {
+    let manifest = read_small_json(&package.join("runtime-manifest.json"))?;
+    let sha = manifest.get("source_sha")?.as_str()?;
+    let usable = !sha.is_empty() && sha != "." && sha != ".." && !sha.contains(['/', '\\', '\0']);
+    usable.then(|| sha.to_string())
+}
+
+/// Every child of `<runtime_dir>/runtime-assets/` except the current `source_sha`
+/// directory. Returns empty when `source_sha` is absent/invalid or when the
+/// `runtime-assets` root is missing or is a link.
+pub fn stale_runtime_assets(runtime_dir: &Path, package_root: &Path) -> Vec<PathBuf> {
+    let Some(current) = package_source_sha(package_root) else {
+        return Vec::new();
+    };
+    let root = runtime_dir.join("runtime-assets");
+    if !is_real_dir(&root) {
+        return Vec::new();
+    }
+    let Ok(entries) = fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    let mut stale: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy() != current.as_str())
+        .map(|entry| entry.path())
+        .collect();
+    stale.sort();
+    stale
+}
+
+/// Convenience wrapper for `<home>/<plugin_id>/runtime-assets/`.
+pub fn stale_runtime_assets_for_home(
+    home: &Path,
+    plugin_id: &str,
+    package_root: &Path,
+) -> Vec<PathBuf> {
+    if !valid_plugin_id(plugin_id) {
+        return Vec::new();
+    }
+    stale_runtime_assets(&home.join(plugin_id), package_root)
+}
+
+/// Canonical unified user-plugin entry path: `<home>/bin/<plugin_id>[.exe]`.
+pub fn bin_entry_path(home: &Path, plugin_id: &str) -> PathBuf {
+    home.join("bin").join(binary_file_name(plugin_id))
+}
+
+fn ensure_bin_dir(home: &Path) -> Result<PathBuf, InstallError> {
+    let bin_dir = home.join("bin");
+    match lstat(&bin_dir) {
+        Ok(None) => match fs::create_dir(&bin_dir) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(io_err("creating the bin directory", &error)),
+        },
+        Ok(Some(_)) => {}
+        Err(error) => return Err(io_err("inspecting the bin directory", &error)),
+    }
+    if !is_real_dir(&bin_dir) {
+        return Err(InstallError::Io(format!(
+            "{} must be a real directory, not a link",
+            bin_dir.display()
+        )));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&bin_dir, fs::Permissions::from_mode(0o700))
+            .map_err(|error| io_err("setting permissions on the bin directory", &error))?;
+    }
+    Ok(bin_dir)
+}
+
+/// Atomically create or update `<home>/bin/<plugin_id>[.exe]` pointing to
+/// `../plugins/<plugin_id>/current/bin/<platform>/<binary>[.exe]`.
+///
+/// Verifies `<home>` and `<home>/bin` are non-symlinked directories (`0700` on Unix)
+/// and NEVER writes to `~/.local/bin/`.
+pub fn ensure_bin_entry(
+    home: &Path,
+    plugin_id: &str,
+    binary_name: &str,
+) -> Result<PathBuf, InstallError> {
+    if !valid_plugin_id(plugin_id) {
+        return Err(InstallError::InvalidPackage("invalid plugin id".into()));
+    }
+    if !valid_binary_name(binary_name) {
+        return Err(InstallError::InvalidPackage("invalid binary name".into()));
+    }
+    ensure_directory_chain(home)?;
+    let bin_dir = ensure_bin_dir(home)?;
+    let entry = bin_dir.join(binary_file_name(plugin_id));
+    if let Some(meta) = lstat(&entry).map_err(|e| io_err("inspecting bin entry", &e))? {
+        if !is_link(&meta) && meta.is_dir() {
+            return Err(InstallError::Io(format!(
+                "{} must not be a directory",
+                entry.display()
+            )));
+        }
+    }
+
+    let bin_file = binary_file_name(binary_name);
+    let installed_binary = home
+        .join("plugins")
+        .join(plugin_id)
+        .join("current")
+        .join("bin")
+        .join(platform_id())
+        .join(&bin_file);
+    if !is_regular_file(&installed_binary) {
+        return Err(InstallError::InvalidPackage(format!(
+            "installed binary {} is missing",
+            installed_binary.display()
+        )));
+    }
+
+    #[cfg(unix)]
+    {
+        let rel_target = PathBuf::from("..")
+            .join("plugins")
+            .join(plugin_id)
+            .join("current")
+            .join("bin")
+            .join(platform_id())
+            .join(&bin_file);
+        let tmp = bin_dir.join(format!(".{plugin_id}.tmp.{}", unique_suffix()));
+        std::os::unix::fs::symlink(&rel_target, &tmp)
+            .map_err(|error| io_err("creating temporary bin symlink", &error))?;
+        if let Err(error) = fs::rename(&tmp, &entry) {
+            let _ = fs::remove_file(&tmp);
+            return Err(io_err("updating bin entry symlink", &error));
+        }
+        Ok(entry)
+    }
+
+    #[cfg(windows)]
+    {
+        let tmp = bin_dir.join(format!(".{plugin_id}.tmp.{}.exe", unique_suffix()));
+        if fs::hard_link(&installed_binary, &tmp).is_err() {
+            fs::copy(&installed_binary, &tmp)
+                .map_err(|error| io_err("staging Windows bin entry", &error))?;
+        }
+        // Replace existing entry atomically where possible; fall back to remove+rename.
+        if let Err(_) = fs::rename(&tmp, &entry) {
+            let _ = remove_entry(&entry);
+            if let Err(error) = fs::rename(&tmp, &entry) {
+                let _ = fs::remove_file(&tmp);
+                return Err(io_err("updating Windows bin entry", &error));
+            }
+        }
+        Ok(entry)
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = installed_binary;
+        Ok(entry)
+    }
+}
+
+/// `home`, `bin/`, `plugins/` and `plugins/<id>/` must be real directories; created when absent.
 fn ensure_roots(home: &Path, plugins: &Path, root: &Path) -> Result<(), InstallError> {
+    ensure_directory_chain(home)?;
     fs::create_dir_all(home).map_err(|error| io_err("creating the platform home", &error))?;
+    ensure_bin_dir(home)?;
     for dir in [plugins, root] {
         match lstat(dir) {
-            Ok(None) => {
-                fs::create_dir(dir).map_err(|error| io_err("creating the install root", &error))?
-            }
+            Ok(None) => match fs::create_dir(dir) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(io_err("creating the install root", &error)),
+            },
             Ok(Some(_)) => {}
             Err(error) => return Err(io_err("inspecting the install root", &error)),
         }
@@ -562,6 +831,7 @@ fn stale_cache_is_safe(
             // runtime dir, another plugin's dir); the whole plugins/ tree; the token dir.
             if home.starts_with(&form)
                 || form.parent() == Some(home.as_path())
+                || form.starts_with(home.join("bin"))
                 || form.starts_with(home.join("plugins"))
                 || form.starts_with(home.join("token"))
             {
@@ -662,7 +932,61 @@ fn clear_outgoing(root: &Path, outgoing: &Path) -> Result<(), InstallError> {
 
 // ------------------------------------------------------------------- install
 
+/// Install the package at `req.package_root` as `current`.
 pub fn fresh_install(req: &InstallRequest) -> Result<InstallReport, InstallError> {
+    install_impl(req, None)
+}
+
+/// The release CLI to place into the new tree, and where a failed download
+/// leaves its typed cause (the install error carries only its text, so the
+/// public [`InstallError`] stays unchanged for every existing consumer).
+pub(crate) struct ReleaseCli<'a> {
+    pub asset: &'a CliAsset,
+    pub policy: &'a FetchPolicy,
+    pub failure: RefCell<Option<FetchError>>,
+}
+
+/// Install like [`fresh_install`], but the CLI at `bin/<platform>/<binary>` of
+/// the new tree is the release asset, fetched and verified against its pinned
+/// digest instead of copied from the package (whose entry is only the bootstrap
+/// stub). The package may be `current` itself: that is how a stub that an older
+/// CLI synced into `current` replaces itself.
+pub(crate) fn install_with_release_cli(
+    req: &InstallRequest,
+    cli: &ReleaseCli,
+) -> Result<InstallReport, InstallError> {
+    install_impl(req, Some(cli))
+}
+
+/// Replace the copied bootstrap stub in the not-yet-switched tree with the
+/// verified release CLI.
+fn place_release_cli(
+    incoming: &Path,
+    binary_name: &str,
+    cli: &ReleaseCli,
+) -> Result<(), InstallError> {
+    let dir = incoming.join("bin").join(platform_id());
+    fs::create_dir_all(&dir).map_err(|error| io_err("preparing the CLI directory", &error))?;
+    let target = dir.join(binary_file_name(binary_name));
+    remove_entry(&target).map_err(|error| io_err("clearing the bootstrap stub", &error))?;
+    fetch::download_verified(
+        &cli.asset.url,
+        &target,
+        &cli.asset.sha256,
+        cli.asset.size,
+        cli.policy,
+    )
+    .map_err(|error| {
+        let text = error.to_string();
+        *cli.failure.borrow_mut() = Some(error);
+        InstallError::Io(text)
+    })
+}
+
+fn install_impl(
+    req: &InstallRequest,
+    release: Option<&ReleaseCli>,
+) -> Result<InstallReport, InstallError> {
     if !valid_plugin_id(req.plugin_id) {
         return Err(InstallError::InvalidPackage("invalid plugin id".into()));
     }
@@ -705,7 +1029,9 @@ pub fn fresh_install(req: &InstallRequest) -> Result<InstallReport, InstallError
 
     let exe = running_exe();
     let current = root.join("current");
-    let in_place = is_real_dir(&current) && canon(&current).as_deref() == Some(package.as_path());
+    let in_place = release.is_none()
+        && is_real_dir(&current)
+        && canon(&current).as_deref() == Some(package.as_path());
 
     let version = if in_place {
         validate_package(&current, req.binary_name)?
@@ -721,8 +1047,11 @@ pub fn fresh_install(req: &InstallRequest) -> Result<InstallReport, InstallError
         if let Err(error) = copy_tree(&package, &incoming, true, 0) {
             return Err(incoming_fail(io_err("copying the package", &error)));
         }
-        if exists_in_any_form(&incoming.join("token")) {
-            return Err(incoming_fail(InstallError::CredentialInPackage));
+        if let Err(error) = reject_credentials(&incoming) {
+            return Err(incoming_fail(error));
+        }
+        if let Some(cli) = release {
+            place_release_cli(&incoming, req.binary_name, cli).map_err(incoming_fail)?;
         }
         let version = validate_package(&incoming, req.binary_name).map_err(incoming_fail)?;
 
@@ -759,6 +1088,8 @@ pub fn fresh_install(req: &InstallRequest) -> Result<InstallReport, InstallError
         // On Windows the old running image now lives only as `.running-*`; step 5 reports it.
         version
     };
+
+    ensure_bin_entry(req.home, req.plugin_id, req.binary_name)?;
 
     let mut outcome = Outcome::default();
     delete_all_but_current(&root, exe.as_deref(), &mut outcome);

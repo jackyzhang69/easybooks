@@ -8,18 +8,24 @@
 //! `cargo test --test windows_running_image`.
 #![cfg(windows)]
 
+mod common;
+
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use jz_plugin_lifecycle::fetch::FetchPolicy;
 use jz_plugin_lifecycle::install::{fresh_install, sweep, InstallRequest};
+use jz_plugin_lifecycle::release::install_from_release;
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 
 const ID: &str = "winlife";
 const BIN: &str = "helper";
 /// Set only on the child process; the parent test never touches its own environment.
 const HELPER_WORKDIR: &str = "JZ_LIFECYCLE_HELPER_WORKDIR";
+const HELPER_MIRROR: &str = "JZ_LIFECYCLE_HELPER_MIRROR";
 
 fn write(path: &Path, bytes: &[u8]) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -182,4 +188,95 @@ fn junctions_are_removed_as_links_and_their_targets_survive() {
         fs::read(plugins.join("current/runtime-manifest.json")).unwrap(),
         b"{\"version\":\"2.0.0\"}"
     );
+}
+
+/// Runs inside the child copy only: a bootstrap stub whose package is the
+/// `current` it is running from asks for its pinned release CLI.
+#[test]
+fn helper_release_entry() {
+    let (Some(workdir), Some(mirror)) = (
+        std::env::var_os(HELPER_WORKDIR),
+        std::env::var_os(HELPER_MIRROR),
+    ) else {
+        return;
+    };
+    let work = PathBuf::from(workdir);
+    let home = work.join("home");
+    let package = home.join("plugins").join(ID).join("current");
+    let result = install_from_release(
+        &InstallRequest {
+            plugin_id: ID,
+            binary_name: BIN,
+            package_root: &package,
+            stale_caches: &[],
+            home: &home,
+            host_cache_roots: &[],
+        },
+        mirror.to_str(),
+        &FetchPolicy::default(),
+    );
+    let report = match result {
+        Ok(report) => json!({
+            "ok": true,
+            "leftover": report.leftover.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>(),
+            "pending_cleanup": report.pending_cleanup.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>(),
+        }),
+        Err(error) => json!({"ok": false, "error": error.to_string()}),
+    };
+    fs::write(work.join("report.json"), report.to_string()).unwrap();
+}
+
+#[test]
+fn a_running_stub_in_current_is_replaced_by_the_release_cli() {
+    let tmp = tempfile::tempdir().unwrap();
+    let work = fs::canonicalize(tmp.path()).unwrap();
+    let home = work.join("home");
+    let plugins = home.join("plugins").join(ID);
+    let cli = b"released-cli-image".to_vec();
+    let digest = format!("{:x}", Sha256::digest(&cli));
+    let manifest = json!({
+        "product": ID, "version": "2.0.0",
+        "binary": {"release": {"host": "github-releases", "repo": "o/p", "tag": format!("{ID}-v2.0.0")}},
+        "platforms": {"win32-x64": {
+            "path": "bin/win32-x64/helper.exe", "asset": "helper-asset",
+            "sha256": digest, "size": cli.len()}},
+    });
+    write(
+        &plugins.join("current/runtime-manifest.json"),
+        manifest.to_string().as_bytes(),
+    );
+    let stub = plugins.join("current/bin/win32-x64/helper.exe");
+    write(&stub, b"");
+    fs::copy(std::env::current_exe().unwrap(), &stub).unwrap();
+    write(&home.join(ID).join("config.json"), b"cfg");
+    let server = common::Server::start(vec![common::Reply::Body(cli.clone())]);
+
+    let status = Command::new(&stub)
+        .args([
+            "--exact",
+            "helper_release_entry",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(HELPER_WORKDIR, &work)
+        .env(HELPER_MIRROR, &server.base)
+        .status()
+        .unwrap();
+    assert!(status.success(), "child failed: {status:?}");
+
+    let report: Value =
+        serde_json::from_slice(&fs::read(work.join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["ok"], true, "{report}");
+    assert_eq!(report["leftover"], json!([]), "{report}");
+    assert_eq!(
+        fs::read(&stub).unwrap(),
+        cli,
+        "current now holds the release CLI"
+    );
+    // The old stub image was live: it survives only as a pending `.running-*` entry.
+    let pending = report["pending_cleanup"].as_array().unwrap();
+    assert_eq!(pending.len(), 1, "{report}");
+    assert_eq!(fs::read(home.join(ID).join("config.json")).unwrap(), b"cfg");
+    assert_eq!(sweep(&home, ID), Vec::<PathBuf>::new());
+    assert_eq!(names(&plugins), BTreeSet::from(["current".to_string()]));
 }

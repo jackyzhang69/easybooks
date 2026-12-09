@@ -49,6 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/official-plugin/seed-jz-plugin-common.sh
+          source scripts/export-release-rustflags.sh
           "$HOME/.cargo/bin/cargo" clippy --workspace --all-targets -- -D warnings
           "$HOME/.cargo/bin/cargo" test --workspace --all-targets
           "$HOME/.cargo/bin/cargo" build --release --bin easybooks
@@ -60,6 +61,7 @@ jobs:
       - name: Build release binaries
         run: |
           set -euo pipefail
+          source scripts/export-release-rustflags.sh
           "$HOME/.cargo/bin/cargo" build --release --target aarch64-apple-darwin --bin easybooks
           "$HOME/.cargo/bin/cargo" build --release --target x86_64-pc-windows-gnu --bin easybooks
           # linux-x64 is cross-compiled on this runner with zig + cargo-zigbuild (unsigned).

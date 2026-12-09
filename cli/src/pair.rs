@@ -6,6 +6,7 @@ use crate::identity::PLUGIN_IDENTITY;
 use anyhow::{anyhow, Result};
 use jz_plugin_common::auth::AuthError;
 use jz_plugin_common::pair::{self, PairError, PairMessage, PairSession};
+use jz_plugin_common::pair_runner::{PairRunner, PairRunnerError};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{self, Read};
@@ -118,6 +119,19 @@ fn print_messages(items: &[PairMessage], json_out: bool) {
     }
 }
 
+fn map_runner_err(error: PairRunnerError) -> anyhow::Error {
+    match error {
+        PairRunnerError::ConsentRequired => {
+            anyhow!("the person must agree first; then pass --user-confirmed")
+        }
+        PairRunnerError::Pair(err) => map_err(err),
+        PairRunnerError::Auth(AuthError::NotConnected) => {
+            anyhow!("not logged in — connect EasyBooks first")
+        }
+        other => anyhow!("{other}"),
+    }
+}
+
 pub fn join(code: &str, user_confirmed: bool, json_out: bool) -> Result<()> {
     if !user_confirmed {
         return Err(anyhow!(
@@ -125,14 +139,16 @@ pub fn join(code: &str, user_confirmed: bool, json_out: bool) -> Result<()> {
         ));
     }
     let accountd = pair_accountd()?;
-    let session = pair::join(&PLUGIN_IDENTITY, &accountd, code).map_err(map_err)?;
+    let runner = PairRunner::new(&PLUGIN_IDENTITY, accountd);
+    let session = runner.join(code, user_confirmed).map_err(map_runner_err)?;
     print_session(&session, json_out);
     Ok(())
 }
 
 pub fn status(json_out: bool) -> Result<()> {
     let accountd = pair_accountd()?;
-    let session = pair::current(&PLUGIN_IDENTITY, &accountd).map_err(map_err)?;
+    let runner = PairRunner::new(&PLUGIN_IDENTITY, accountd);
+    let session = runner.resolve_session(None).map_err(map_runner_err)?;
     print_session(&session, json_out);
     Ok(())
 }
@@ -265,8 +281,9 @@ fn validate_remote_turn(kind: &str, body: &Value) -> Result<()> {
 
 pub fn read_message(message_id: &str, json_out: bool) -> Result<()> {
     let accountd = pair_accountd()?;
-    let session = pair::current(&PLUGIN_IDENTITY, &accountd).map_err(map_err)?;
-    pair::mark_read(&PLUGIN_IDENTITY, &accountd, &session.id, message_id).map_err(map_err)?;
+    let runner = PairRunner::new(&PLUGIN_IDENTITY, accountd);
+    let session = runner.resolve_session(None).map_err(map_runner_err)?;
+    runner.ack(&session, message_id).map_err(map_runner_err)?;
     if json_out {
         println!("{}", json!({ "ok": true, "id": message_id }));
     } else {
@@ -311,8 +328,9 @@ pub fn result(
 
 pub fn close(reason: &str, json_out: bool) -> Result<()> {
     let accountd = pair_accountd()?;
-    let current = pair::current(&PLUGIN_IDENTITY, &accountd).map_err(map_err)?;
-    let closed = pair::close(&PLUGIN_IDENTITY, &accountd, &current.id, reason).map_err(map_err)?;
+    let runner = PairRunner::new(&PLUGIN_IDENTITY, accountd);
+    let current = runner.resolve_session(None).map_err(map_runner_err)?;
+    let closed = runner.close(&current, reason).map_err(map_runner_err)?;
     print_session(&closed, json_out);
     Ok(())
 }

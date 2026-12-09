@@ -1,0 +1,6955 @@
+{
+  "contract": "anyone.bridge.application-requirements.v1",
+  "compiler_version": "anyone-bridge.compiler.v1.2",
+  "forms": [
+    {
+      "form_id": "IMM5476",
+      "template_rev": "2025-11.s9",
+      "binding_kind": "trusted_admission",
+      "revision_id": "8f3be140-13a8-532a-a7d1-71ee3e1b8a1b",
+      "catalog_revision_id": null,
+      "template_pdf_sha256": "aca5c476b93d1c496b1afbc2cfe843499e852e31dcf0c192153bd01f8d6c56c4",
+      "lock_sha256": "398543fe1815a3e9f6a0ad803216f8776990b4f7a30062b91acbceca5e227281",
+      "rule_set_id": "imm5476.8f3be140.full",
+      "rules_sha256": "aab74574d737560a6b77c2be57756d3d141c2b3efdcec7aafd9d4835a129abe0",
+      "inventory_sha256": "950e230abcc87e250c78f8ab87531fb0397869914ddba7a839de59967e646e7b",
+      "field_count": 66,
+      "category_counts": {
+        "bridge_fact": 2,
+        "bridge_transform": 0,
+        "task_input": 12,
+        "human_action": 10,
+        "missing_anyone_fact": 39,
+        "out_of_scope": 3
+      },
+      "status_counts": {
+        "bridge_rule": 9,
+        "pending_proposal": 19,
+        "needs_user": 0,
+        "human_action": 10,
+        "alias": 5,
+        "anypdf_uncertified": 23
+      },
+      "coverage_counts": {
+        "filled_anyone": 21,
+        "filled_case": 12,
+        "needs_user": 23,
+        "intentionally_blank": 10
+      }
+    },
+    {
+      "form_id": "IMM5708",
+      "template_rev": "2023-09.s7",
+      "binding_kind": "trusted_admission",
+      "revision_id": "1019a278-32c8-5ce8-8ec1-56cc1fcfc970",
+      "catalog_revision_id": null,
+      "template_pdf_sha256": "376bdd83e65a1204280974a54bdb1e34af3cb9c1c89c5d5cab35499158d176fc",
+      "lock_sha256": "86f5e1b70129b6752d3d279b8087f9cabc280ef5d510fde4e64bb538b503c147",
+      "rule_set_id": "imm5708.1019a278.full",
+      "rules_sha256": "af796e7dbac5ff75211cd0833be6ad4433b93ae5dc26181cfe344ee56604351b",
+      "inventory_sha256": "446966d603820fdff8a0cdea6d2f66ed10b6cf9dfc11e4fdfa5d7b98bbcb39ac",
+      "field_count": 179,
+      "category_counts": {
+        "bridge_fact": 1,
+        "bridge_transform": 3,
+        "task_input": 100,
+        "human_action": 2,
+        "missing_anyone_fact": 69,
+        "out_of_scope": 4
+      },
+      "status_counts": {
+        "bridge_rule": 104,
+        "pending_proposal": 69,
+        "needs_user": 4,
+        "human_action": 2,
+        "alias": 0,
+        "anypdf_uncertified": 0
+      },
+      "coverage_counts": {
+        "filled_anyone": 73,
+        "filled_case": 100,
+        "needs_user": 0,
+        "intentionally_blank": 6
+      }
+    }
+  ],
+  "facts": [
+    {
+      "ref": "applicant.birth_city",
+      "role": "applicant",
+      "fact": "birth_city",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "birth_date.place_of_birth",
+        "selection": "single",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_pob_place_birth_city",
+          "rule_id": "imm5708.personal_details_pob_place_birth_city",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.birth_country",
+      "role": "applicant",
+      "fact": "birth_country",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "birth_date.country_of_birth",
+        "selection": "single",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_pob_place_birth_country",
+          "rule_id": "imm5708.personal_details_pob_place_birth_country",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.citizenship",
+      "role": "applicant",
+      "fact": "citizenship",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "citizenships[].country",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_citizenship",
+          "rule_id": "imm5708.personal_details_citizenship",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.date_of_birth",
+      "role": "applicant",
+      "fact": "date_of_birth",
+      "availability": "readable",
+      "proposal_id": null,
+      "proposed_read": null,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.DateOfBirth",
+          "rule_id": "imm5476.applicant.dob",
+          "transform": "iso_date.full",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_dob_dobyear",
+          "rule_id": "imm5708.personal_details_dob_dobyear",
+          "transform": "iso_date.year4",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_dob_dobmonth",
+          "rule_id": "imm5708.personal_details_dob_dobmonth",
+          "transform": "iso_date.month2",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_dob_dobday",
+          "rule_id": "imm5708.personal_details_dob_dobday",
+          "transform": "iso_date.day2",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5476",
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.education_city",
+      "role": "applicant",
+      "fact": "education_city",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "education[].city",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_city",
+          "rule_id": "imm5708.education_city",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.education_country",
+      "role": "applicant",
+      "fact": "education_country",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "education[].country (ISO 3166-1 alpha-3)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_country",
+          "rule_id": "imm5708.education_country",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.education_field_of_study",
+      "role": "applicant",
+      "fact": "education_field_of_study",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "education[].field_of_study",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_field_of_study",
+          "rule_id": "imm5708.education_field_of_study",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.education_from_date",
+      "role": "applicant",
+      "fact": "education_from_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "education[].valid_from",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_from_yyyy",
+          "rule_id": "imm5708.education_from_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_from_mm",
+          "rule_id": "imm5708.education_from_mm",
+          "transform": "iso_date.month2",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.education_school",
+      "role": "applicant",
+      "fact": "education_school",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "education[].school_name",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_school",
+          "rule_id": "imm5708.education_school",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.education_to_date",
+      "role": "applicant",
+      "fact": "education_to_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "education[].valid_to",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_to_yyyy",
+          "rule_id": "imm5708.education_to_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_to_mm",
+          "rule_id": "imm5708.education_to_mm",
+          "transform": "iso_date.month2",
+          "applies_when": {
+            "task_input": "task.has_postsec",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.email",
+      "role": "applicant",
+      "fact": "email",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "emails[] (contact_method, method_kind=email)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.Email",
+          "rule_id": "imm5476.applicant.email",
+          "transform": "identity",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_email",
+          "rule_id": "imm5708.contact_information_email",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5476",
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec1_city",
+      "role": "applicant",
+      "fact": "employment_rec1_city",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 1.city",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_city",
+          "rule_id": "imm5708.employment_emp_rec1_city",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec1_country",
+      "role": "applicant",
+      "fact": "employment_rec1_country",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 1.country (ISO 3166-1 alpha-3)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_country",
+          "rule_id": "imm5708.employment_emp_rec1_country",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec1_employer",
+      "role": "applicant",
+      "fact": "employment_rec1_employer",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 1.company (row order bound to the case plan)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_employer",
+          "rule_id": "imm5708.employment_emp_rec1_employer",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec1_from_date",
+      "role": "applicant",
+      "fact": "employment_rec1_from_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 1.valid_from",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_from_yyyy",
+          "rule_id": "imm5708.employment_emp_rec1_from_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_from_mm",
+          "rule_id": "imm5708.employment_emp_rec1_from_mm",
+          "transform": "iso_date.month2",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec1_occupation",
+      "role": "applicant",
+      "fact": "employment_rec1_occupation",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 1.job_title",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_occupation",
+          "rule_id": "imm5708.employment_emp_rec1_occupation",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec1_to_date",
+      "role": "applicant",
+      "fact": "employment_rec1_to_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 1.valid_to",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_to_yyyy",
+          "rule_id": "imm5708.employment_emp_rec1_to_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_to_mm",
+          "rule_id": "imm5708.employment_emp_rec1_to_mm",
+          "transform": "iso_date.month2",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec2_city",
+      "role": "applicant",
+      "fact": "employment_rec2_city",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 2.city",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_city",
+          "rule_id": "imm5708.employment_emp_rec2_city",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec2_country",
+      "role": "applicant",
+      "fact": "employment_rec2_country",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 2.country (ISO 3166-1 alpha-3)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_country",
+          "rule_id": "imm5708.employment_emp_rec2_country",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec2_employer",
+      "role": "applicant",
+      "fact": "employment_rec2_employer",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 2.company (row order bound to the case plan)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_employer",
+          "rule_id": "imm5708.employment_emp_rec2_employer",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec2_from_date",
+      "role": "applicant",
+      "fact": "employment_rec2_from_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 2.valid_from",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_from_yyyy",
+          "rule_id": "imm5708.employment_emp_rec2_from_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_from_mm",
+          "rule_id": "imm5708.employment_emp_rec2_from_mm",
+          "transform": "iso_date.month2",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec2_occupation",
+      "role": "applicant",
+      "fact": "employment_rec2_occupation",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 2.job_title",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_occupation",
+          "rule_id": "imm5708.employment_emp_rec2_occupation",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec2_to_date",
+      "role": "applicant",
+      "fact": "employment_rec2_to_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 2.valid_to",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_to_yyyy",
+          "rule_id": "imm5708.employment_emp_rec2_to_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_to_mm",
+          "rule_id": "imm5708.employment_emp_rec2_to_mm",
+          "transform": "iso_date.month2",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_2",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec3_city",
+      "role": "applicant",
+      "fact": "employment_rec3_city",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 3.city",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_city",
+          "rule_id": "imm5708.employment_emp_rec3_city",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec3_country",
+      "role": "applicant",
+      "fact": "employment_rec3_country",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 3.country (ISO 3166-1 alpha-3)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_country",
+          "rule_id": "imm5708.employment_emp_rec3_country",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec3_employer",
+      "role": "applicant",
+      "fact": "employment_rec3_employer",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 3.company (row order bound to the case plan)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_employer",
+          "rule_id": "imm5708.employment_emp_rec3_employer",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec3_from_date",
+      "role": "applicant",
+      "fact": "employment_rec3_from_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 3.valid_from",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_from_yyyy",
+          "rule_id": "imm5708.employment_emp_rec3_from_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_from_mm",
+          "rule_id": "imm5708.employment_emp_rec3_from_mm",
+          "transform": "iso_date.month2",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec3_occupation",
+      "role": "applicant",
+      "fact": "employment_rec3_occupation",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 3.job_title",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_occupation",
+          "rule_id": "imm5708.employment_emp_rec3_occupation",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.employment_rec3_to_date",
+      "role": "applicant",
+      "fact": "employment_rec3_to_date",
+      "availability": "proposed",
+      "proposal_id": "P6-education-employment",
+      "proposed_read": {
+        "anyone_read": "employment[] row 3.valid_to",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_to_yyyy",
+          "rule_id": "imm5708.employment_emp_rec3_to_yyyy",
+          "transform": "iso_date.year4",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_to_mm",
+          "rule_id": "imm5708.employment_emp_rec3_to_mm",
+          "transform": "iso_date.month2",
+          "applies_when": {
+            "task_input": "task.has_prev_employment_3",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.family_name",
+      "role": "applicant",
+      "fact": "family_name",
+      "availability": "proposed",
+      "proposal_id": "P1-name-atoms",
+      "proposed_read": {
+        "anyone_read": "person_name.family_name",
+        "selection": "single",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.FamilyName",
+          "rule_id": "imm5476.applicant.family_name",
+          "transform": "identity",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_name_family_name",
+          "rule_id": "imm5708.personal_details_name_family_name",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5476",
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.fax_country_code",
+      "role": "applicant",
+      "fact": "fax_country_code",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone, phone_kind=fax].country_code",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_country_code",
+          "rule_id": "imm5708.contact_information_fax_country_code",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_fax",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.fax_extension",
+      "role": "applicant",
+      "fact": "fax_extension",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone, phone_kind=fax].extension",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_ext",
+          "rule_id": "imm5708.contact_information_fax_ext",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_fax",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.fax_number",
+      "role": "applicant",
+      "fact": "fax_number",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone, phone_kind=fax].value",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_area_code",
+          "rule_id": "imm5708.contact_information_fax_area_code",
+          "transform": "phone.area_code",
+          "applies_when": {
+            "task_input": "task.has_fax",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_first_three",
+          "rule_id": "imm5708.contact_information_fax_first_three",
+          "transform": "phone.exchange",
+          "applies_when": {
+            "task_input": "task.has_fax",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_last_four",
+          "rule_id": "imm5708.contact_information_fax_last_four",
+          "transform": "phone.line",
+          "applies_when": {
+            "task_input": "task.has_fax",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_actual_number",
+          "rule_id": "imm5708.contact_information_fax_actual_number",
+          "transform": "phone.digits",
+          "applies_when": {
+            "task_input": "task.has_fax",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_intl_number",
+          "rule_id": "imm5708.contact_information_fax_intl_number",
+          "transform": "phone.digits",
+          "applies_when": {
+            "task_input": "task.has_fax",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.given_name",
+      "role": "applicant",
+      "fact": "given_name",
+      "availability": "proposed",
+      "proposal_id": "P1-name-atoms",
+      "proposed_read": {
+        "anyone_read": "person_name.given_name",
+        "selection": "single",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.GivenName",
+          "rule_id": "imm5476.applicant.given_name",
+          "transform": "identity",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_name_given_name",
+          "rule_id": "imm5708.personal_details_name_given_name",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5476",
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.national_id_expiry_date",
+      "role": "applicant",
+      "fact": "national_id_expiry_date",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=national_id].expires_on",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_expiry_date",
+          "rule_id": "imm5708.nat_id_expiry_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.has_national_id",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.national_id_issue_date",
+      "role": "applicant",
+      "fact": "national_id_issue_date",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=national_id].issued_on",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_issue_date",
+          "rule_id": "imm5708.nat_id_issue_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.has_national_id",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.national_id_issuing_country",
+      "role": "applicant",
+      "fact": "national_id_issuing_country",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=national_id].issuing_country",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_countryof_issue",
+          "rule_id": "imm5708.nat_id_countryof_issue",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.has_national_id",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.national_id_number",
+      "role": "applicant",
+      "fact": "national_id_number",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=national_id].document_number",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_doc_num",
+          "rule_id": "imm5708.nat_id_doc_num",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_national_id",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.passport_expiry_date",
+      "role": "applicant",
+      "fact": "passport_expiry_date",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=passport].expires_on",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "passport_expiry_date",
+          "rule_id": "imm5708.passport_expiry_date",
+          "transform": "iso_date.full",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.passport_issue_date",
+      "role": "applicant",
+      "fact": "passport_issue_date",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=passport].issued_on",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "passport_issue_date",
+          "rule_id": "imm5708.passport_issue_date",
+          "transform": "iso_date.full",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.passport_issuing_country",
+      "role": "applicant",
+      "fact": "passport_issuing_country",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=passport].issuing_country",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "passport_countryof_issue",
+          "rule_id": "imm5708.passport_countryof_issue",
+          "transform": "option_map",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "passport_israel_passport_indicator",
+          "rule_id": "imm5708.passport_israel_passport_indicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.passport_number",
+      "role": "applicant",
+      "fact": "passport_number",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "documents[document_kind=passport].document_number",
+        "selection": "task_input",
+        "gate": "travel_document_approval"
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "passport_passport_num",
+          "rule_id": "imm5708.passport_passport_num",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.phone_country_code",
+      "role": "applicant",
+      "fact": "phone_country_code",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone].country_code",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_phone_country_code",
+          "rule_id": "imm5708.contact_information_phone_country_code",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.phone_extension",
+      "role": "applicant",
+      "fact": "phone_extension",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone].extension",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_phone_ext",
+          "rule_id": "imm5708.contact_information_phone_ext",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.phone_number",
+      "role": "applicant",
+      "fact": "phone_number",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone].value",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_phone_area_code",
+          "rule_id": "imm5708.contact_information_phone_area_code",
+          "transform": "phone.area_code",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_phone_first_three",
+          "rule_id": "imm5708.contact_information_phone_first_three",
+          "transform": "phone.exchange",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_phone_last_four",
+          "rule_id": "imm5708.contact_information_phone_last_four",
+          "transform": "phone.line",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_phone_actual_number",
+          "rule_id": "imm5708.contact_information_phone_actual_number",
+          "transform": "phone.digits",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.residence_country",
+      "role": "applicant",
+      "fact": "residence_country",
+      "availability": "proposed",
+      "proposal_id": "P2-address-atoms",
+      "proposed_read": {
+        "anyone_read": "residence[].country (ISO 3166-1 alpha-3; Bridge maps to IRCC codes)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_current_cor_country",
+          "rule_id": "imm5708.personal_details_current_cor_country",
+          "transform": "option_map",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_country",
+          "rule_id": "imm5708.contact_information_resi_country",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.resi_same_as_mailing",
+            "in": [
+              "no"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.residence_locality",
+      "role": "applicant",
+      "fact": "residence_locality",
+      "availability": "proposed",
+      "proposal_id": "P2-address-atoms",
+      "proposed_read": {
+        "anyone_read": "residence[].locality",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_city",
+          "rule_id": "imm5708.contact_information_resi_city",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.resi_same_as_mailing",
+            "in": [
+              "no"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.residence_post_code",
+      "role": "applicant",
+      "fact": "residence_post_code",
+      "availability": "proposed",
+      "proposal_id": "P2-address-atoms",
+      "proposed_read": {
+        "anyone_read": "residence[].post_code",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_postal_code",
+          "rule_id": "imm5708.contact_information_resi_postal_code",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.resi_same_as_mailing",
+            "in": [
+              "no"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.residence_region",
+      "role": "applicant",
+      "fact": "residence_region",
+      "availability": "proposed",
+      "proposal_id": "P2-address-atoms",
+      "proposed_read": {
+        "anyone_read": "residence[].region",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_prov",
+          "rule_id": "imm5708.contact_information_resi_prov",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.resi_same_as_mailing",
+            "in": [
+              "no"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.residence_street_name",
+      "role": "applicant",
+      "fact": "residence_street_name",
+      "availability": "proposed",
+      "proposal_id": "P2-address-atoms",
+      "proposed_read": {
+        "anyone_read": "residence[].street_name",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_streetname",
+          "rule_id": "imm5708.contact_information_resi_streetname",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.resi_same_as_mailing",
+            "in": [
+              "no"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.residence_street_number",
+      "role": "applicant",
+      "fact": "residence_street_number",
+      "availability": "proposed",
+      "proposal_id": "P2-address-atoms",
+      "proposed_read": {
+        "anyone_read": "residence[].street_number",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_street_num",
+          "rule_id": "imm5708.contact_information_resi_street_num",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.resi_same_as_mailing",
+            "in": [
+              "no"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.residence_unit",
+      "role": "applicant",
+      "fact": "residence_unit",
+      "availability": "proposed",
+      "proposal_id": "P2-address-atoms",
+      "proposed_read": {
+        "anyone_read": "residence[].unit",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_apt_unit",
+          "rule_id": "imm5708.contact_information_resi_apt_unit",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.resi_same_as_mailing",
+            "in": [
+              "no"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.sex",
+      "role": "applicant",
+      "fact": "sex",
+      "availability": "proposed",
+      "proposal_id": "P3-read-interfaces",
+      "proposed_read": {
+        "anyone_read": "person_sex.sex",
+        "selection": "single",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_sex",
+          "rule_id": "imm5708.personal_details_sex",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "applicant.uci",
+      "role": "applicant",
+      "fact": "uci",
+      "availability": "readable",
+      "proposal_id": null,
+      "proposed_read": null,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.UCI",
+          "rule_id": "imm5476.applicant.uci",
+          "transform": "identity",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "uciclient_id",
+          "rule_id": "imm5708.uciclient_id",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "forms": [
+        "IMM5476",
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "representative.family_name",
+      "role": "representative",
+      "fact": "family_name",
+      "availability": "proposed",
+      "proposal_id": "P1-name-atoms",
+      "proposed_read": {
+        "anyone_read": "person_name.family_name",
+        "selection": "single",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.FamilyName",
+          "rule_id": "imm5476.representative.family_name.section_b",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.fax_country_code",
+      "role": "representative",
+      "fact": "fax_country_code",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone, phone_kind=fax].country_code",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Fax.CountryCode",
+          "rule_id": "imm5476.representative.fax.country_code",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.fax_number",
+      "role": "representative",
+      "fact": "fax_number",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone, phone_kind=fax].value",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Fax.Number",
+          "rule_id": "imm5476.representative.fax.number",
+          "transform": "phone.digits",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.given_name",
+      "role": "representative",
+      "fact": "given_name",
+      "availability": "proposed",
+      "proposal_id": "P1-name-atoms",
+      "proposed_read": {
+        "anyone_read": "person_name.given_name",
+        "selection": "single",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.GivenName",
+          "rule_id": "imm5476.representative.given_name.section_b",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.membership_id",
+      "role": "representative",
+      "fact": "membership_id",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "professional_licence.membership_id (new table on person)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Compensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.compensated_cicc",
+          "transform": "identity",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.representative_request",
+              "in": [
+                "appointing",
+                "updating",
+                "cancel_and_appointing"
+              ]
+            },
+            {
+              "task_input": "task.representative_is_compensated",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.rep_type_compensated",
+              "in": [
+                "cicc"
+              ]
+            }
+          ]
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Uncompensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.uncompensated_cicc",
+          "transform": "identity",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.representative_request",
+              "in": [
+                "appointing",
+                "updating",
+                "cancel_and_appointing"
+              ]
+            },
+            {
+              "task_input": "task.representative_is_compensated",
+              "in": [
+                "no"
+              ]
+            },
+            {
+              "task_input": "task.rep_type_uncompensated",
+              "in": [
+                "cicc"
+              ]
+            }
+          ]
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.office_country",
+      "role": "representative",
+      "fact": "office_country",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "office/mailing address of the organization or person (never residence).country (ISO 3166-1 alpha-3)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.Country",
+          "rule_id": "imm5476.representative.office.country",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.office_locality",
+      "role": "representative",
+      "fact": "office_locality",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "office/mailing address of the organization or person (never residence).locality",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.City",
+          "rule_id": "imm5476.representative.office.locality",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.office_post_code",
+      "role": "representative",
+      "fact": "office_post_code",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "office/mailing address of the organization or person (never residence).post_code",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.PostalCode",
+          "rule_id": "imm5476.representative.office.post_code",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.office_region",
+      "role": "representative",
+      "fact": "office_region",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "office/mailing address of the organization or person (never residence).region",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.Province",
+          "rule_id": "imm5476.representative.office.region",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.office_street_name",
+      "role": "representative",
+      "fact": "office_street_name",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "office/mailing address of the organization or person (never residence).street_name",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.StreetName",
+          "rule_id": "imm5476.representative.office.street_name",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.office_street_number",
+      "role": "representative",
+      "fact": "office_street_number",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "office/mailing address of the organization or person (never residence).street_number",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.StreetNum",
+          "rule_id": "imm5476.representative.office.street_number",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.office_unit",
+      "role": "representative",
+      "fact": "office_unit",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "office/mailing address of the organization or person (never residence).unit",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.AptUnit",
+          "rule_id": "imm5476.representative.office.unit",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.organization",
+      "role": "representative",
+      "fact": "organization",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "organization.name (via person_organization)",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Organization",
+          "rule_id": "imm5476.representative.organization",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.phone_country_code",
+      "role": "representative",
+      "fact": "phone_country_code",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone].country_code",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Phone.CountryCode",
+          "rule_id": "imm5476.representative.phone.country_code",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "representative.phone_number",
+      "role": "representative",
+      "fact": "phone_number",
+      "availability": "proposed",
+      "proposal_id": "P5-representative-licence",
+      "proposed_read": {
+        "anyone_read": "contact_method[method_kind=phone].value",
+        "selection": "task_input",
+        "gate": null
+      },
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Phone.Number",
+          "rule_id": "imm5476.representative.phone.number",
+          "transform": "phone.digits",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    }
+  ],
+  "task_inputs": [
+    {
+      "ref": "task.alias_family_name",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_alias_name_alias_family_name",
+          "rule_id": "imm5708.personal_details_alias_name_alias_family_name",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_alias",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.alias_given_name",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_alias_name_alias_given_name",
+          "rule_id": "imm5708.personal_details_alias_name_alias_given_name",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_alias",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.alt_phone_country_code",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_country_code",
+          "rule_id": "imm5708.contact_information_alt_phone_country_code",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.alt_phone_ext",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_ext",
+          "rule_id": "imm5708.contact_information_alt_phone_ext",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.alt_phone_number",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_area_code",
+          "rule_id": "imm5708.contact_information_alt_phone_area_code",
+          "transform": "phone.area_code",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_first_three",
+          "rule_id": "imm5708.contact_information_alt_phone_first_three",
+          "transform": "phone.exchange",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_last_four",
+          "rule_id": "imm5708.contact_information_alt_phone_last_four",
+          "transform": "phone.line",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_actual_number",
+          "rule_id": "imm5708.contact_information_alt_phone_actual_number",
+          "transform": "phone.digits",
+          "applies_when": null
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_intl_number",
+          "rule_id": "imm5708.contact_information_alt_phone_intl_number",
+          "transform": "phone.digits",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.alt_phone_type",
+      "domain": [
+        "business",
+        "cellular",
+        "residence"
+      ],
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_alt_phone_type",
+          "rule_id": "imm5708.contact_information_alt_phone_type",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.application_number",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.ApplicationNumber",
+          "rule_id": "imm5476.task.application_number",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "task.application_type_text",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.TypeOfApplication",
+          "rule_id": "imm5476.task.application_type",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "task.bg_criminal",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_custody_q_q_any",
+          "rule_id": "imm5708.background_info_custody_q_q_any",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_custody_q_details",
+          "rule_id": "imm5708.background_info_custody_q_details"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_criminal_details",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_custody_q_details",
+          "rule_id": "imm5708.background_info_custody_q_details",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.bg_criminal",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_gov_positions",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_gov_q_q_any",
+          "rule_id": "imm5708.background_info_gov_q_q_any",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_health_details",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_health_q_medical_details",
+          "rule_id": "imm5708.background_info_health_q_medical_details",
+          "transform": "identity",
+          "applies_when": null,
+          "applies_when_any": [
+            {
+              "task_input": "task.bg_health_tb",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.bg_health_disorder",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_health_disorder",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_health_q_q_bny",
+          "rule_id": "imm5708.background_info_health_q_q_bny",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_health_q_medical_details",
+          "rule_id": "imm5708.background_info_health_q_medical_details"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_health_tb",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_health_q_q_any",
+          "rule_id": "imm5708.background_info_health_q_q_any",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_health_q_medical_details",
+          "rule_id": "imm5708.background_info_health_q_medical_details"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_military",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_military_q_q_any",
+          "rule_id": "imm5708.background_info_military_q_q_any",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_military_q_details",
+          "rule_id": "imm5708.background_info_military_q_details"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_military_details",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_military_q_details",
+          "rule_id": "imm5708.background_info_military_q_details",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.bg_military",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_prev_applied",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_prev_applied_q_cny",
+          "rule_id": "imm5708.background_info_prev_applied_q_cny",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_prev_applied_details_of_applying",
+          "rule_id": "imm5708.background_info_prev_applied_details_of_applying"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_prev_details",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_prev_applied_details_of_applying",
+          "rule_id": "imm5708.background_info_prev_applied_details_of_applying",
+          "transform": "identity",
+          "applies_when": null,
+          "applies_when_any": [
+            {
+              "task_input": "task.bg_prev_overstay",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.bg_prev_refused",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.bg_prev_applied",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_prev_overstay",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_prev_applied_q_any",
+          "rule_id": "imm5708.background_info_prev_applied_q_any",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_prev_applied_details_of_applying",
+          "rule_id": "imm5708.background_info_prev_applied_details_of_applying"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_prev_refused",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_prev_applied_q_bny",
+          "rule_id": "imm5708.background_info_prev_applied_q_bny",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_prev_applied_details_of_applying",
+          "rule_id": "imm5708.background_info_prev_applied_details_of_applying"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.bg_witness",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "background_info_witness_q_q_any",
+          "rule_id": "imm5708.background_info_witness_q_q_any",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.communicate_language",
+      "domain": [
+        "both",
+        "english",
+        "french",
+        "neither"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "languages_communicate_lang",
+          "rule_id": "imm5708.languages_communicate_lang",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.current_document_number",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_prev_doc_num",
+          "rule_id": "imm5708.coming_into_cda_prev_doc_num",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.current_status",
+      "domain": [
+        "citizen",
+        "foreign_national",
+        "other",
+        "permanent_resident",
+        "protected_person",
+        "refugee_claimant",
+        "student",
+        "visitor",
+        "worker"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_current_cor_status",
+          "rule_id": "imm5708.personal_details_current_cor_status",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_current_cor_other",
+          "rule_id": "imm5708.personal_details_current_cor_other"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.current_status_from",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_current_cor_from_date",
+          "rule_id": "imm5708.personal_details_current_cor_from_date",
+          "transform": "iso_date.full",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.current_status_other",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_current_cor_other",
+          "rule_id": "imm5708.personal_details_current_cor_other",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.current_status",
+            "in": [
+              "other"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.current_status_to",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_current_cor_to_date",
+          "rule_id": "imm5708.personal_details_current_cor_to_date",
+          "transform": "iso_date.full",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.education_in_ca_us",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_prov_state",
+          "rule_id": "imm5708.education_prov_state"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.education_prov",
+      "domain": [
+        "AB",
+        "BC",
+        "MB",
+        "NB",
+        "NL",
+        "NS",
+        "NT",
+        "NU",
+        "ON",
+        "PE",
+        "QC",
+        "SK",
+        "YT"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_prov_state",
+          "rule_id": "imm5708.education_prov_state",
+          "transform": "option_map",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.has_postsec",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.education_in_ca_us",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.employment_rec1_in_ca_us",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_prov_state",
+          "rule_id": "imm5708.employment_emp_rec1_prov_state"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.employment_rec1_prov",
+      "domain": [
+        "AB",
+        "BC",
+        "MB",
+        "NB",
+        "NL",
+        "NS",
+        "NT",
+        "NU",
+        "ON",
+        "PE",
+        "QC",
+        "SK",
+        "YT"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec1_prov_state",
+          "rule_id": "imm5708.employment_emp_rec1_prov_state",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.employment_rec1_in_ca_us",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.employment_rec2_in_ca_us",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_prov_state",
+          "rule_id": "imm5708.employment_emp_rec2_prov_state"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.employment_rec2_prov",
+      "domain": [
+        "AB",
+        "BC",
+        "MB",
+        "NB",
+        "NL",
+        "NS",
+        "NT",
+        "NU",
+        "ON",
+        "PE",
+        "QC",
+        "SK",
+        "YT"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_prov_state",
+          "rule_id": "imm5708.employment_emp_rec2_prov_state",
+          "transform": "option_map",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.has_prev_employment_2",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.employment_rec2_in_ca_us",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.employment_rec3_in_ca_us",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_prov_state",
+          "rule_id": "imm5708.employment_emp_rec3_prov_state"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.employment_rec3_prov",
+      "domain": [
+        "AB",
+        "BC",
+        "MB",
+        "NB",
+        "NL",
+        "NS",
+        "NT",
+        "NU",
+        "ON",
+        "PE",
+        "QC",
+        "SK",
+        "YT"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_prov_state",
+          "rule_id": "imm5708.employment_emp_rec3_prov_state",
+          "transform": "option_map",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.has_prev_employment_3",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.employment_rec3_in_ca_us",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.expenses_paid_by",
+      "domain": [
+        "myself",
+        "other",
+        "parents"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_funds_exp_paid_by",
+          "rule_id": "imm5708.details_of_visit_funds_exp_paid_by",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_funds_other",
+          "rule_id": "imm5708.details_of_visit_funds_other"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.expenses_paid_by_other",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_funds_other",
+          "rule_id": "imm5708.details_of_visit_funds_other",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.expenses_paid_by",
+            "in": [
+              "other"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.extension_requested",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "applying_for_extend",
+          "rule_id": "imm5708.applying_for_extend",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.first_entry_date",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_orig_entry_date_last_entry",
+          "rule_id": "imm5708.coming_into_cda_orig_entry_date_last_entry",
+          "transform": "iso_date.full",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.first_entry_place",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_orig_entry_place",
+          "rule_id": "imm5708.coming_into_cda_orig_entry_place",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.freq_language",
+      "domain": [
+        "english",
+        "french"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "languages_freq_lang",
+          "rule_id": "imm5708.languages_freq_lang",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.funds_available",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_funds_funds_avail",
+          "rule_id": "imm5708.details_of_visit_funds_funds_avail",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.has_alias",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_alias_name_alias_indicator",
+          "rule_id": "imm5708.personal_details_alias_name_alias_indicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_alias_name_alias_family_name",
+          "rule_id": "imm5708.personal_details_alias_name_alias_family_name"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_alias_name_alias_given_name",
+          "rule_id": "imm5708.personal_details_alias_name_alias_given_name"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.has_fax",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_country_code",
+          "rule_id": "imm5708.contact_information_fax_country_code"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_area_code",
+          "rule_id": "imm5708.contact_information_fax_area_code"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_first_three",
+          "rule_id": "imm5708.contact_information_fax_first_three"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_last_four",
+          "rule_id": "imm5708.contact_information_fax_last_four"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_actual_number",
+          "rule_id": "imm5708.contact_information_fax_actual_number"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_intl_number",
+          "rule_id": "imm5708.contact_information_fax_intl_number"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_fax_ext",
+          "rule_id": "imm5708.contact_information_fax_ext"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.has_national_id",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_nat_idindicator",
+          "rule_id": "imm5708.nat_id_nat_idindicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_doc_num",
+          "rule_id": "imm5708.nat_id_doc_num"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_countryof_issue",
+          "rule_id": "imm5708.nat_id_countryof_issue"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_issue_date",
+          "rule_id": "imm5708.nat_id_issue_date"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "nat_id_expiry_date",
+          "rule_id": "imm5708.nat_id_expiry_date"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.has_postsec",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_education_indicator",
+          "rule_id": "imm5708.education_education_indicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_school",
+          "rule_id": "imm5708.education_school"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_field_of_study",
+          "rule_id": "imm5708.education_field_of_study"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_city",
+          "rule_id": "imm5708.education_city"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_country",
+          "rule_id": "imm5708.education_country"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_prov_state",
+          "rule_id": "imm5708.education_prov_state"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_from_yyyy",
+          "rule_id": "imm5708.education_from_yyyy"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_from_mm",
+          "rule_id": "imm5708.education_from_mm"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_to_yyyy",
+          "rule_id": "imm5708.education_to_yyyy"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "education_to_mm",
+          "rule_id": "imm5708.education_to_mm"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.has_prev_employment_2",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_employer",
+          "rule_id": "imm5708.employment_emp_rec2_employer"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_occupation",
+          "rule_id": "imm5708.employment_emp_rec2_occupation"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_city",
+          "rule_id": "imm5708.employment_emp_rec2_city"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_country",
+          "rule_id": "imm5708.employment_emp_rec2_country"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_prov_state",
+          "rule_id": "imm5708.employment_emp_rec2_prov_state"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_from_yyyy",
+          "rule_id": "imm5708.employment_emp_rec2_from_yyyy"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_from_mm",
+          "rule_id": "imm5708.employment_emp_rec2_from_mm"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_to_yyyy",
+          "rule_id": "imm5708.employment_emp_rec2_to_yyyy"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec2_to_mm",
+          "rule_id": "imm5708.employment_emp_rec2_to_mm"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.has_prev_employment_3",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_employer",
+          "rule_id": "imm5708.employment_emp_rec3_employer"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_occupation",
+          "rule_id": "imm5708.employment_emp_rec3_occupation"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_city",
+          "rule_id": "imm5708.employment_emp_rec3_city"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_country",
+          "rule_id": "imm5708.employment_emp_rec3_country"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_prov_state",
+          "rule_id": "imm5708.employment_emp_rec3_prov_state"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_from_yyyy",
+          "rule_id": "imm5708.employment_emp_rec3_from_yyyy"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_from_mm",
+          "rule_id": "imm5708.employment_emp_rec3_from_mm"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_to_yyyy",
+          "rule_id": "imm5708.employment_emp_rec3_to_yyyy"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "employment_emp_rec3_to_mm",
+          "rule_id": "imm5708.employment_emp_rec3_to_mm"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.has_recent_distinct_entry",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_recent_entry_date_last_entry",
+          "rule_id": "imm5708.coming_into_cda_recent_entry_date_last_entry"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_recent_entry_place",
+          "rule_id": "imm5708.coming_into_cda_recent_entry_place"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.has_us_pr_card",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "uscard_us_card_indicator",
+          "rule_id": "imm5708.uscard_us_card_indicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "uscard_us_carddocs_doc_num",
+          "rule_id": "imm5708.uscard_us_carddocs_doc_num"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "uscard_us_carddocs_expiry_date",
+          "rule_id": "imm5708.uscard_us_carddocs_expiry_date"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.language_test_taken",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "languages_lang_test_indicator",
+          "rule_id": "imm5708.languages_lang_test_indicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_apt_unit",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_apt_unit",
+          "rule_id": "imm5708.contact_information_mailing_apt_unit",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_city",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_city",
+          "rule_id": "imm5708.contact_information_mailing_city",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_country",
+      "domain": [
+        "can"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_country",
+          "rule_id": "imm5708.contact_information_mailing_country",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_pobox",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_pobox",
+          "rule_id": "imm5708.contact_information_mailing_pobox",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_postal_code",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_postal_code",
+          "rule_id": "imm5708.contact_information_mailing_postal_code",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_prov",
+      "domain": [
+        "AB",
+        "BC",
+        "MB",
+        "NB",
+        "NL",
+        "NS",
+        "NT",
+        "NU",
+        "ON",
+        "PE",
+        "QC",
+        "SK",
+        "YT"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_prov",
+          "rule_id": "imm5708.contact_information_mailing_prov",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_street_num",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_street_num",
+          "rule_id": "imm5708.contact_information_mailing_street_num",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.mail_streetname",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_mailing_streetname",
+          "rule_id": "imm5708.contact_information_mailing_streetname",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.marital_status",
+      "domain": [
+        "annulled",
+        "common_law",
+        "divorced",
+        "legally_separated",
+        "married",
+        "single",
+        "unknown",
+        "widowed"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_marital_status",
+          "rule_id": "imm5708.marital_status_current_marital_status",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_marriage_date",
+          "rule_id": "imm5708.marital_status_current_marriage_date"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_family_name",
+          "rule_id": "imm5708.marital_status_current_family_name"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_given_name",
+          "rule_id": "imm5708.marital_status_current_given_name"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_spouse_status",
+          "rule_id": "imm5708.marital_status_current_spouse_status"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.marriage_date",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_marriage_date",
+          "rule_id": "imm5708.marital_status_current_marriage_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.marital_status",
+            "in": [
+              "married",
+              "common_law"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.native_language",
+      "domain": [
+        "Ada",
+        "Adama",
+        "Afar",
+        "Afghan",
+        "Afrikaans",
+        "Agbor",
+        "Aka",
+        "Akan",
+        "Akim",
+        "Aklanon",
+        "Akra",
+        "Akwapim",
+        "Albanian",
+        "Albanian, Greece",
+        "Albanian, Italy",
+        "American Sign Lang.",
+        "Amharic",
+        "Arabic",
+        "Arabic Standard",
+        "Arabic, Algeria",
+        "Arabic, Chad",
+        "Arabic, Egypt",
+        "Arabic, Irak",
+        "Arabic, Lebanon, Levantine",
+        "Arabic, Libya",
+        "Arabic, Morocco",
+        "Arabic, Sudan",
+        "Arabic, Syria",
+        "Arabic, Tunisia",
+        "Arabic, Yemen, Judeo-Yemeni",
+        "Aranese",
+        "Armenian",
+        "Armenian, West",
+        "Armenian, Western",
+        "Ashanti",
+        "Assyrian",
+        "Atwot",
+        "Azerbaijani, North",
+        "Azerbaijani, South",
+        "Azeri",
+        "Bajuni",
+        "Balochi East Pak",
+        "Balochi South Pak",
+        "Balochi West Pak",
+        "Baluchi",
+        "Bambara",
+        "Bamileke",
+        "Bantu",
+        "Baoule",
+        "Barawa",
+        "Barbawa",
+        "Bassa",
+        "Belarusian",
+        "Belen",
+        "Bemba",
+        "Bengali",
+        "Bengali Sylhetti",
+        "Beni",
+        "Benin",
+        "Berber",
+        "Bikol",
+        "Bini",
+        "Bissa",
+        "Boguni",
+        "Bontok",
+        "Bosnian",
+        "Brava",
+        "Breton",
+        "British Sign Language",
+        "Brong",
+        "Buganda",
+        "Bulgarian",
+        "Burmese",
+        "Busan",
+        "Cambodian",
+        "Cantonese",
+        "Capizeno",
+        "Catalan",
+        "Cebuano",
+        "Chadian Sign Language",
+        "Chakma",
+        "Chaldean",
+        "Changle",
+        "Chaocho",
+        "Chavacano",
+        "Chechen",
+        "Chichewa",
+        "Chinese",
+        "Chinese, Min Nan",
+        "Chinese, Yue",
+        "Chinese, Yuh",
+        "Chowchau",
+        "Chung Shan",
+        "Comorian",
+        "Concani",
+        "Creole",
+        "Creole, Haiti",
+        "Croatian",
+        "Czech",
+        "Dangbe",
+        "Danish",
+        "Dari",
+        "Dari, Peve",
+        "Dari/Farsi, Eastern",
+        "Deaf-mute",
+        "Dendi",
+        "Dhopadhola",
+        "Diakanke",
+        "Dinka, Northeastern",
+        "Dinka, Northwestern",
+        "Dinka, South Central",
+        "Dinka, Southern",
+        "Dinka, Southwestern, Twi, Tuic",
+        "Dioula",
+        "Divehi",
+        "Divehi, Maldivian",
+        "Dogri",
+        "Dutch",
+        "Eastern Armenian",
+        "Edo",
+        "Edo, Kailo, Ledo",
+        "Efik",
+        "English",
+        "Enping",
+        "Eritrean",
+        "Esan",
+        "Estonian",
+        "Ewe",
+        "Facilitator/Articulator",
+        "Fang",
+        "Fanti",
+        "Farsi",
+        "Farsi, Western",
+        "Fiji",
+        "Findhi",
+        "Finnish",
+        "Flemish",
+        "Fon",
+        "Foochow",
+        "Foullah",
+        "Frafra",
+        "Frafra, Gurenne",
+        "French",
+        "Fujian",
+        "Fukien",
+        "Fulani",
+        "Fuqing",
+        "Futa",
+        "Ga",
+        "Ga, Adangme-Krobo",
+        "Gaelic",
+        "Georgian",
+        "German",
+        "Gio",
+        "Gio, Gio-Dan",
+        "Greek",
+        "Guerze",
+        "Gujarati",
+        "Gurage",
+        "Gurage, East",
+        "Gurage, North",
+        "Gurage, West",
+        "Guyanese",
+        "Guyroti",
+        "Gypsy",
+        "Hadiyya",
+        "Hainanese",
+        "Hakka",
+        "Harara",
+        "Harary",
+        "Hargar",
+        "Hasanya",
+        "Hausa",
+        "Hebrew",
+        "Hebrew, Yemen",
+        "Henan/Jinyu",
+        "Hiligaynon",
+        "Hindi",
+        "Hindi Dogri",
+        "Hindi, Fijian",
+        "Hindi, Hin, Nyaheun",
+        "Hindko",
+        "Hindko, Northern",
+        "Hindko, Southern",
+        "Hindu, Hindi, Caribbean",
+        "Hokkien",
+        "Hubei",
+        "Huizhou/Yanzhou",
+        "Hunan/Xiang",
+        "Hungarian",
+        "Ibibio",
+        "Icelandic",
+        "Igbo",
+        "Igorot",
+        "Iiongo",
+        "Ika",
+        "Ilican",
+        "Ilocano",
+        "Indonesian",
+        "Interp. Not Required",
+        "Ishen",
+        "Isoko",
+        "Italian",
+        "Itshekiri",
+        "Izi",
+        "Jadgali, Pakistan",
+        "Jamaican",
+        "Japanese",
+        "Javanese",
+        "Jianxi",
+        "Jolay",
+        "Kabyle",
+        "Kacchi",
+        "Kaiping",
+        "Kakwa",
+        "Kandahari",
+        "Kangri, India",
+        "Kangri, Kanjari",
+        "Kankani",
+        "Kannada",
+        "Kaonde, Dari",
+        "Kashmiri",
+        "Kazakh",
+        "Kepelle",
+        "Khmer",
+        "Kiboma",
+        "Kihavu",
+        "Kikongo",
+        "Kikuyu",
+        "Kikuyu, Gikuyu",
+        "Kinaraya",
+        "Kinyarwanda",
+        "Kinyarwanda, Rwanda",
+        "Kirundi",
+        "Kirundi, Rundi",
+        "Kiswahili",
+        "Konkani",
+        "Korean",
+        "Krio",
+        "Krobo",
+        "Kru, Klao",
+        "Kru, Krumen, Tepo",
+        "Kurdish",
+        "Kurdish Bandinani, Behdini",
+        "Kurdish-Central, Kurdi, Sorani",
+        "Kurdish-Northern, Kurmanji,",
+        "Kwale, Nigeria",
+        "Kwale, Papua",
+        "Laotian",
+        "Lateh",
+        "Latvian",
+        "Lebanese",
+        "Lengie",
+        "Limba",
+        "Lingala",
+        "Linyawanda",
+        "Lithuanian",
+        "Lowma",
+        "Luba-Kasai",
+        "Luganda",
+        "Lugisu",
+        "Luo",
+        "Lutoro",
+        "Macedonian",
+        "Macena",
+        "Maghreb",
+        "Mahou",
+        "Makonde",
+        "Makua",
+        "Malagasy",
+        "Malay",
+        "Malayalam",
+        "Malgache, Malagasy",
+        "Maligo",
+        "Malinke, Jula",
+        "Maltese",
+        "Mandarin",
+        "Mandiga, Mandinga",
+        "Mandingo",
+        "Mandingo, Maninka",
+        "Mandingo, Manya",
+        "Maninka",
+        "Mano",
+        "Marakha",
+        "Marathi",
+        "Masaba",
+        "Mashi",
+        "Maymay, Somalia",
+        "Mende",
+        "Meru",
+        "Mina",
+        "Mina, Gen-Gbe",
+        "Mirpuri",
+        "Mizo",
+        "Moldovan",
+        "Moldovan, Romanian",
+        "Mongolian",
+        "Mongolian, Halh",
+        "Moor, Bimoba",
+        "Moore",
+        "Moore, Burkina",
+        "Moore, Waropen",
+        "Morisyen",
+        "Nahuatl, Classical",
+        "Navajo",
+        "Ndebele",
+        "Ndebele, South Africa",
+        "Ndebele, Zimbabwe",
+        "Ndjamena",
+        "Nepali",
+        "Nigerian, Pidgin",
+        "Nigerien",
+        "Nobiin",
+        "Norwegian",
+        "Nuer",
+        "Nyanja",
+        "Nzema",
+        "Okpe",
+        "Ora",
+        "Oriya",
+        "Oromo",
+        "Oromo, Borana-Arsi-Gujii",
+        "Oromo, Qotu",
+        "Oromo, Qotu, West Central",
+        "Osal",
+        "Other",
+        "Ouighour",
+        "Pahari",
+        "Pampango",
+        "Pangasinan",
+        "Pashto",
+        "Pashto, Central",
+        "Pashto, Southern",
+        "Persian",
+        "Peul",
+        "Peul, Benin-Togo",
+        "Peul, Bororro",
+        "Peul, Fulfulde, Adamawa",
+        "Peul, Fulfulde, Jelgoore",
+        "Phuockien",
+        "Pidgin",
+        "Pidgin English",
+        "Piugon",
+        "Polish",
+        "Portuguese",
+        "Portuguese, Angola",
+        "Portuguese, Brazil",
+        "Portuguese, Guinea-Bissau",
+        "Poular",
+        "Punjabi",
+        "Pushta",
+        "Pushta, Pushto",
+        "Pu-Xian",
+        "Quechua",
+        "Rindre",
+        "Rohingya",
+        "Romani, Campathian",
+        "Romani, Carpathian",
+        "Romani, Cigaly",
+        "Romani, Cigany",
+        "Romani, Vlach",
+        "Romani, Vlach, Gypsy",
+        "Romanian",
+        "Ronga",
+        "Rukiga",
+        "Runyankole",
+        "Russian",
+        "Samoan",
+        "Samoli",
+        "Sango",
+        "Santi",
+        "Sarahuley",
+        "Saraiki",
+        "Scoula",
+        "Sechuan",
+        "Sefwi",
+        "Serbian",
+        "Serbo-Croatian",
+        "Sesotho",
+        "Seswi",
+        "Setswana",
+        "Seychelles",
+        "Seychelles,Creole Fre.,Seselwa",
+        "Shai",
+        "Shan",
+        "Shan Dong",
+        "Shan Tao",
+        "Shanghainese",
+        "Shansai",
+        "Shanxi",
+        "Shona",
+        "Sichuan/Szechuan",
+        "Sign Language French",
+        "Sindhi",
+        "Sinhala",
+        "Siyap",
+        "Slovak",
+        "Slovenian",
+        "Somali",
+        "Somba",
+        "Soninke",
+        "Soninke, Marakha",
+        "Sotho",
+        "Sotho, Northern",
+        "Sotho, Southern",
+        "Spanish",
+        "Suesue",
+        "Sukuma",
+        "Susu",
+        "Swahili",
+        "Swahili/Congo",
+        "Swahili/Kenya",
+        "Swati",
+        "Swatow",
+        "Swedish",
+        "Tagalog",
+        "Taichew",
+        "Taishanese",
+        "Taiwanese",
+        "Tajiki",
+        "Tamil",
+        "Tari",
+        "Tatar",
+        "Tatshanese",
+        "Telugu",
+        "Temne",
+        "Teochew",
+        "Thai",
+        "Tibetan",
+        "Tichiew",
+        "Tigre",
+        "Tigrea, Tigre",
+        "Tigrinya",
+        "Timini",
+        "Tiv",
+        "Tooro",
+        "Tshiluba",
+        "Turkish",
+        "Turkmen",
+        "Turkoman",
+        "Twi",
+        "Uhrobo",
+        "Uigrigma",
+        "Ukrainian",
+        "Ukwuani, Ukwuani-Aboh",
+        "Umbundu",
+        "Unama",
+        "Urdu",
+        "Uzbek",
+        "Vietnamese",
+        "Visayan",
+        "Waray-Waray",
+        "Welsh",
+        "Wenzhou",
+        "Wolof",
+        "Xangawe",
+        "Xhosa",
+        "Xin Hui",
+        "Xitswa",
+        "Xitswa, Twsa",
+        "Yacooba",
+        "Yao",
+        "Yemenite",
+        "Yiboe",
+        "Yiddish",
+        "Yinping",
+        "Yoruba",
+        "Yue Yang",
+        "Yugoslavian",
+        "Zaza",
+        "Zaza, Kirmanjki",
+        "Zshiluba",
+        "Zuganda",
+        "Zulu"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "languages_native_lang",
+          "rule_id": "imm5708.languages_native_lang",
+          "transform": "enum.value",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.original_purpose",
+      "domain": [
+        "business",
+        "family_visit",
+        "other",
+        "study",
+        "tourism",
+        "work"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_purpose_of_visit",
+          "rule_id": "imm5708.coming_into_cda_purpose_of_visit",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_other",
+          "rule_id": "imm5708.coming_into_cda_other"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.original_purpose_other",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_other",
+          "rule_id": "imm5708.coming_into_cda_other",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.original_purpose",
+            "in": [
+              "other"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.phone_type",
+      "domain": [
+        "business",
+        "cellular",
+        "residence"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_phone_type",
+          "rule_id": "imm5708.contact_information_phone_type",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_pcrindicator",
+          "rule_id": "imm5708.personal_details_prev_cor_pcrindicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_country",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_country"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_status",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_status"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_other",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_other"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_from_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_from_date"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_to_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_to_date"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_country",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_country"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_status",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_status"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_from_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_from_date"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_to_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_to_date"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor1_country",
+      "domain": [
+        "Afghanistan",
+        "Albania",
+        "Algeria",
+        "Andorra",
+        "Angola",
+        "Anguilla",
+        "Antigua And Barbuda",
+        "Argentina",
+        "Armenia",
+        "Aruba",
+        "Australia",
+        "Austria",
+        "Azerbaijan",
+        "Azores",
+        "Bahamas",
+        "Bahrain",
+        "Bangladesh",
+        "Barbados",
+        "Belarus",
+        "Belgium",
+        "Belize",
+        "Benin",
+        "Bermuda",
+        "Bhutan",
+        "Bolivia",
+        "Bosnia and Herzegovina",
+        "Botswana",
+        "Brazil",
+        "British Virgin Islands",
+        "Brunei Darussalam",
+        "Bulgaria",
+        "Burkina Faso",
+        "Burma (Myanmar)",
+        "Burundi",
+        "Cabo Verde",
+        "Cambodia",
+        "Cameroon",
+        "Canada",
+        "Canary Islands",
+        "Cayman Islands",
+        "Central African Republic",
+        "Chad",
+        "Channel Islands",
+        "Chile",
+        "China",
+        "China (Hong Kong SAR)",
+        "China (Macao SAR)",
+        "Colombia",
+        "Comoros",
+        "Cook Islands",
+        "Costa Rica",
+        "Croatia",
+        "Cuba",
+        "Cyprus",
+        "Czech Republic",
+        "Democratic Rep. of Congo",
+        "Denmark",
+        "Djibouti",
+        "Dominica",
+        "Dominican Republic",
+        "East Timor",
+        "Ecuador",
+        "Egypt",
+        "El Salvador",
+        "England",
+        "Equatorial Guinea",
+        "Eritrea",
+        "Estonia",
+        "Ethiopia",
+        "Falkland Islands",
+        "Federated States of Micronesia",
+        "Fiji",
+        "Finland",
+        "Fr. South. and Antarctic Lands",
+        "France",
+        "French Guiana",
+        "French Polynesia",
+        "Gabon",
+        "Gambia",
+        "Georgia",
+        "Germany, Federal Republic Of",
+        "Ghana",
+        "Gibraltar",
+        "Greece",
+        "Greenland",
+        "Grenada",
+        "Guadeloupe",
+        "Guam",
+        "Guatemala",
+        "Guinea",
+        "Guinea-Bissau",
+        "Guyana",
+        "Haiti",
+        "Honduras",
+        "Hong Kong",
+        "Hungary",
+        "Iceland",
+        "India",
+        "Indonesia",
+        "Iran",
+        "Iraq",
+        "Ireland",
+        "Israel",
+        "Italy",
+        "Ivory Coast",
+        "Jamaica",
+        "Japan",
+        "Jordan",
+        "Kazakhstan",
+        "Kenya",
+        "Kiribati",
+        "Korea, North (DPRK)",
+        "Korea, South",
+        "Kosovo",
+        "Kuwait",
+        "Kyrgyzstan",
+        "Laos",
+        "Latvia",
+        "Lebanon",
+        "Lesotho",
+        "Liberia",
+        "Libya",
+        "Liechtenstein",
+        "Lithuania",
+        "Luxembourg",
+        "Macao",
+        "Macedonia",
+        "Madagascar",
+        "Madeira",
+        "Malawi",
+        "Malaysia",
+        "Maldives",
+        "Mali",
+        "Malta",
+        "Marshall Islands",
+        "Martinique",
+        "Mauritania",
+        "Mauritius",
+        "Mayotte",
+        "Mexico",
+        "Moldova",
+        "Monaco",
+        "Mongolia",
+        "Montenegro",
+        "Montserrat",
+        "Morocco",
+        "Mozambique",
+        "Namibia",
+        "Nauru",
+        "Nepal",
+        "Netherlands Antilles, The",
+        "Netherlands, The",
+        "Nevis",
+        "New Caledonia",
+        "New Zealand",
+        "Nicaragua",
+        "Niger",
+        "Nigeria",
+        "North Vietnam",
+        "Northern Ireland",
+        "Northern Mariana Islands",
+        "Norway",
+        "Oman",
+        "Pakistan",
+        "Palestinian Authority",
+        "Panama",
+        "Papua New Guinea",
+        "Paraguay",
+        "Peru",
+        "Philippines",
+        "Pitcairn Islands",
+        "Poland",
+        "Portugal",
+        "Puerto Rico",
+        "Qatar",
+        "Republic of Congo",
+        "Republic of Palau",
+        "Réunion",
+        "Romania",
+        "Russia",
+        "Rwanda",
+        "Saint Helena",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Saint Pierre and Miquelon",
+        "Saint-Martin",
+        "Samoa",
+        "Samoa, American",
+        "San Marino",
+        "Sao Tome and Principe",
+        "Saudi Arabia",
+        "Scotland",
+        "Senegal",
+        "Serbia, Republic Of",
+        "Seychelles",
+        "Sierra Leone",
+        "Singapore",
+        "Slovakia",
+        "Slovenia",
+        "Solomon Islands",
+        "Somalia",
+        "South Africa, Republic Of",
+        "South Sudan",
+        "Spain",
+        "Sri Lanka",
+        "St. Vincent and the Grenadines",
+        "Sudan",
+        "Suriname",
+        "Swaziland",
+        "Sweden",
+        "Switzerland",
+        "Syria",
+        "Taiwan",
+        "Tajikistan",
+        "Tanzania",
+        "Thailand",
+        "Togo",
+        "Tonga",
+        "Trinidad and Tobago",
+        "Tunisia",
+        "Turkey",
+        "Turkmenistan",
+        "Turks and Caicos Islands",
+        "Tuvalu",
+        "Uganda",
+        "Ukraine",
+        "United Arab Emirates",
+        "United States of America",
+        "Unknown",
+        "Uruguay",
+        "Uzbekistan",
+        "Vanuatu",
+        "Vatican City State",
+        "Venezuela",
+        "Vietnam",
+        "Virgin Islands, U.S.",
+        "Wales",
+        "Wallis and Futuna Is., Terr.",
+        "Western Sahara",
+        "Yemen",
+        "Zambia",
+        "Zimbabwe"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_country",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_country",
+          "transform": "enum.value",
+          "applies_when": {
+            "task_input": "task.prev_cor",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor1_from",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_from_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_from_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.prev_cor",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor1_other",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_other",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_other",
+          "transform": "identity",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.prev_cor",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.prev_cor1_status",
+              "in": [
+                "other"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor1_status",
+      "domain": [
+        "citizen",
+        "foreign_national",
+        "other",
+        "permanent_resident",
+        "protected_person",
+        "refugee_claimant",
+        "student",
+        "visitor",
+        "worker"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_status",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_status",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.prev_cor",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_other",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_other"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor1_to",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor1_to_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor1_to_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.prev_cor",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor2",
+      "domain": [
+        "yes",
+        "no"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_country",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_country"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_status",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_status"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_other",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_other"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_from_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_from_date"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_to_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_to_date"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.prev_cor2_country",
+      "domain": [
+        "Afghanistan",
+        "Albania",
+        "Algeria",
+        "Andorra",
+        "Angola",
+        "Anguilla",
+        "Antigua And Barbuda",
+        "Argentina",
+        "Armenia",
+        "Aruba",
+        "Australia",
+        "Austria",
+        "Azerbaijan",
+        "Azores",
+        "Bahamas",
+        "Bahrain",
+        "Bangladesh",
+        "Barbados",
+        "Belarus",
+        "Belgium",
+        "Belize",
+        "Benin",
+        "Bermuda",
+        "Bhutan",
+        "Bolivia",
+        "Bosnia and Herzegovina",
+        "Botswana",
+        "Brazil",
+        "British Virgin Islands",
+        "Brunei Darussalam",
+        "Bulgaria",
+        "Burkina Faso",
+        "Burma (Myanmar)",
+        "Burundi",
+        "Cabo Verde",
+        "Cambodia",
+        "Cameroon",
+        "Canada",
+        "Canary Islands",
+        "Cayman Islands",
+        "Central African Republic",
+        "Chad",
+        "Channel Islands",
+        "Chile",
+        "China",
+        "China (Hong Kong SAR)",
+        "China (Macao SAR)",
+        "Colombia",
+        "Comoros",
+        "Cook Islands",
+        "Costa Rica",
+        "Croatia",
+        "Cuba",
+        "Cyprus",
+        "Czech Republic",
+        "Democratic Rep. of Congo",
+        "Denmark",
+        "Djibouti",
+        "Dominica",
+        "Dominican Republic",
+        "East Timor",
+        "Ecuador",
+        "Egypt",
+        "El Salvador",
+        "England",
+        "Equatorial Guinea",
+        "Eritrea",
+        "Estonia",
+        "Ethiopia",
+        "Falkland Islands",
+        "Federated States of Micronesia",
+        "Fiji",
+        "Finland",
+        "Fr. South. and Antarctic Lands",
+        "France",
+        "French Guiana",
+        "French Polynesia",
+        "Gabon",
+        "Gambia",
+        "Georgia",
+        "Germany, Federal Republic Of",
+        "Ghana",
+        "Gibraltar",
+        "Greece",
+        "Greenland",
+        "Grenada",
+        "Guadeloupe",
+        "Guam",
+        "Guatemala",
+        "Guinea",
+        "Guinea-Bissau",
+        "Guyana",
+        "Haiti",
+        "Honduras",
+        "Hong Kong",
+        "Hungary",
+        "Iceland",
+        "India",
+        "Indonesia",
+        "Iran",
+        "Iraq",
+        "Ireland",
+        "Israel",
+        "Italy",
+        "Ivory Coast",
+        "Jamaica",
+        "Japan",
+        "Jordan",
+        "Kazakhstan",
+        "Kenya",
+        "Kiribati",
+        "Korea, North (DPRK)",
+        "Korea, South",
+        "Kosovo",
+        "Kuwait",
+        "Kyrgyzstan",
+        "Laos",
+        "Latvia",
+        "Lebanon",
+        "Lesotho",
+        "Liberia",
+        "Libya",
+        "Liechtenstein",
+        "Lithuania",
+        "Luxembourg",
+        "Macao",
+        "Macedonia",
+        "Madagascar",
+        "Madeira",
+        "Malawi",
+        "Malaysia",
+        "Maldives",
+        "Mali",
+        "Malta",
+        "Marshall Islands",
+        "Martinique",
+        "Mauritania",
+        "Mauritius",
+        "Mayotte",
+        "Mexico",
+        "Moldova",
+        "Monaco",
+        "Mongolia",
+        "Montenegro",
+        "Montserrat",
+        "Morocco",
+        "Mozambique",
+        "Namibia",
+        "Nauru",
+        "Nepal",
+        "Netherlands Antilles, The",
+        "Netherlands, The",
+        "Nevis",
+        "New Caledonia",
+        "New Zealand",
+        "Nicaragua",
+        "Niger",
+        "Nigeria",
+        "North Vietnam",
+        "Northern Ireland",
+        "Northern Mariana Islands",
+        "Norway",
+        "Oman",
+        "Pakistan",
+        "Palestinian Authority",
+        "Panama",
+        "Papua New Guinea",
+        "Paraguay",
+        "Peru",
+        "Philippines",
+        "Pitcairn Islands",
+        "Poland",
+        "Portugal",
+        "Puerto Rico",
+        "Qatar",
+        "Republic of Congo",
+        "Republic of Palau",
+        "Réunion",
+        "Romania",
+        "Russia",
+        "Rwanda",
+        "Saint Helena",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Saint Pierre and Miquelon",
+        "Saint-Martin",
+        "Samoa",
+        "Samoa, American",
+        "San Marino",
+        "Sao Tome and Principe",
+        "Saudi Arabia",
+        "Scotland",
+        "Senegal",
+        "Serbia, Republic Of",
+        "Seychelles",
+        "Sierra Leone",
+        "Singapore",
+        "Slovakia",
+        "Slovenia",
+        "Solomon Islands",
+        "Somalia",
+        "South Africa, Republic Of",
+        "South Sudan",
+        "Spain",
+        "Sri Lanka",
+        "St. Vincent and the Grenadines",
+        "Sudan",
+        "Suriname",
+        "Swaziland",
+        "Sweden",
+        "Switzerland",
+        "Syria",
+        "Taiwan",
+        "Tajikistan",
+        "Tanzania",
+        "Thailand",
+        "Togo",
+        "Tonga",
+        "Trinidad and Tobago",
+        "Tunisia",
+        "Turkey",
+        "Turkmenistan",
+        "Turks and Caicos Islands",
+        "Tuvalu",
+        "Uganda",
+        "Ukraine",
+        "United Arab Emirates",
+        "United States of America",
+        "Unknown",
+        "Uruguay",
+        "Uzbekistan",
+        "Vanuatu",
+        "Vatican City State",
+        "Venezuela",
+        "Vietnam",
+        "Virgin Islands, U.S.",
+        "Wales",
+        "Wallis and Futuna Is., Terr.",
+        "Western Sahara",
+        "Yemen",
+        "Zambia",
+        "Zimbabwe"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_country",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_country",
+          "transform": "enum.value",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.prev_cor",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.prev_cor2",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor2_from",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_from_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_from_date",
+          "transform": "iso_date.full",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.prev_cor",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.prev_cor2",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor2_other",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_other",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_other",
+          "transform": "identity",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.prev_cor2",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.prev_cor2_status",
+              "in": [
+                "other"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor2_status",
+      "domain": [
+        "citizen",
+        "foreign_national",
+        "other",
+        "permanent_resident",
+        "protected_person",
+        "refugee_claimant",
+        "student",
+        "visitor",
+        "worker"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_status",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_status",
+          "transform": "option_map",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.prev_cor",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.prev_cor2",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_other",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_other"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_cor2_to",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "personal_details_prev_cor_previous_cor2_to_date",
+          "rule_id": "imm5708.personal_details_prev_cor_previous_cor2_to_date",
+          "transform": "iso_date.full",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.prev_cor",
+              "in": [
+                "yes"
+              ]
+            },
+            {
+              "task_input": "task.prev_cor2",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_marriage_from",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_from_date",
+          "rule_id": "imm5708.marital_status_prev_marriage_from_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_marriage_to",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_to_date",
+          "rule_id": "imm5708.marital_status_prev_marriage_to_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_married",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_prev_married_indicator",
+          "rule_id": "imm5708.marital_status_prev_marriage_prev_married_indicator",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_family_name",
+          "rule_id": "imm5708.marital_status_prev_marriage_family_name"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_given_name",
+          "rule_id": "imm5708.marital_status_prev_marriage_given_name"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_dobyear",
+          "rule_id": "imm5708.marital_status_prev_marriage_dobyear"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_dobmonth",
+          "rule_id": "imm5708.marital_status_prev_marriage_dobmonth"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_dobday",
+          "rule_id": "imm5708.marital_status_prev_marriage_dobday"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_type_of_relationship",
+          "rule_id": "imm5708.marital_status_prev_marriage_type_of_relationship"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_from_date",
+          "rule_id": "imm5708.marital_status_prev_marriage_from_date"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_to_date",
+          "rule_id": "imm5708.marital_status_prev_marriage_to_date"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_relationship",
+      "domain": [
+        "common_law",
+        "married"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_type_of_relationship",
+          "rule_id": "imm5708.marital_status_prev_marriage_type_of_relationship",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_spouse_dob",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_dobyear",
+          "rule_id": "imm5708.marital_status_prev_marriage_dobyear",
+          "transform": "iso_date.year4",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_dobmonth",
+          "rule_id": "imm5708.marital_status_prev_marriage_dobmonth",
+          "transform": "iso_date.month2",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_dobday",
+          "rule_id": "imm5708.marital_status_prev_marriage_dobday",
+          "transform": "iso_date.day2",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_spouse_family_name",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_family_name",
+          "rule_id": "imm5708.marital_status_prev_marriage_family_name",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.prev_spouse_given_name",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_prev_marriage_given_name",
+          "rule_id": "imm5708.marital_status_prev_marriage_given_name",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.prev_married",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.recent_entry_date",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_recent_entry_date_last_entry",
+          "rule_id": "imm5708.coming_into_cda_recent_entry_date_last_entry",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.has_recent_distinct_entry",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.recent_entry_place",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "coming_into_cda_recent_entry_place",
+          "rule_id": "imm5708.coming_into_cda_recent_entry_place",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_recent_distinct_entry",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.rep_email",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Email",
+          "rule_id": "imm5476.task.rep_email",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.representative_request",
+            "in": [
+              "appointing",
+              "updating",
+              "cancel_and_appointing"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "task.rep_type_compensated",
+      "domain": [
+        "cicc",
+        "law_society",
+        "quebec_law"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Compensated.RepresentativeType",
+          "rule_id": "imm5476.representative.type.compensated",
+          "transform": "option_map",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.representative_request",
+              "in": [
+                "appointing",
+                "updating",
+                "cancel_and_appointing"
+              ]
+            },
+            {
+              "task_input": "task.representative_is_compensated",
+              "in": [
+                "yes"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Compensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.compensated_cicc"
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "task.rep_type_uncompensated",
+      "domain": [
+        "friend_family",
+        "cicc",
+        "law_society",
+        "quebec_law",
+        "other"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Uncompensated.RepresentativeType",
+          "rule_id": "imm5476.representative.type.uncompensated",
+          "transform": "option_map",
+          "applies_when": null,
+          "applies_when_all": [
+            {
+              "task_input": "task.representative_request",
+              "in": [
+                "appointing",
+                "updating",
+                "cancel_and_appointing"
+              ]
+            },
+            {
+              "task_input": "task.representative_is_compensated",
+              "in": [
+                "no"
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Uncompensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.uncompensated_cicc"
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "task.representative_is_compensated",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [],
+      "conditions": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Compensated.RepresentativeType",
+          "rule_id": "imm5476.representative.type.compensated"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Uncompensated.RepresentativeType",
+          "rule_id": "imm5476.representative.type.uncompensated"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Compensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.compensated_cicc"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Uncompensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.uncompensated_cicc"
+        }
+      ],
+      "forms": []
+    },
+    {
+      "ref": "task.representative_request",
+      "domain": [
+        "appointing",
+        "updating",
+        "cancelling",
+        "cancel_and_appointing",
+        "withdrawing"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "RequestType",
+          "rule_id": "imm5476.task.representative_request",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.FamilyName",
+          "rule_id": "imm5476.representative.family_name.section_b"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.GivenName",
+          "rule_id": "imm5476.representative.given_name.section_b"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Compensated.RepresentativeType",
+          "rule_id": "imm5476.representative.type.compensated"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Uncompensated.RepresentativeType",
+          "rule_id": "imm5476.representative.type.uncompensated"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Compensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.compensated_cicc"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.Uncompensated.CICCMembershipID",
+          "rule_id": "imm5476.representative.membership_id.uncompensated_cicc"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Organization",
+          "rule_id": "imm5476.representative.organization"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.StreetNum",
+          "rule_id": "imm5476.representative.office.street_number"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.StreetName",
+          "rule_id": "imm5476.representative.office.street_name"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.AptUnit",
+          "rule_id": "imm5476.representative.office.unit"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.City",
+          "rule_id": "imm5476.representative.office.locality"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.Province",
+          "rule_id": "imm5476.representative.office.region"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.PostalCode",
+          "rule_id": "imm5476.representative.office.post_code"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Address.Country",
+          "rule_id": "imm5476.representative.office.country"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Phone.CountryCode",
+          "rule_id": "imm5476.representative.phone.country_code"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Phone.Number",
+          "rule_id": "imm5476.representative.phone.number"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Fax.CountryCode",
+          "rule_id": "imm5476.representative.fax.country_code"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Fax.Number",
+          "rule_id": "imm5476.representative.fax.number"
+        },
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionB.ContactInformation.Email",
+          "rule_id": "imm5476.task.rep_email"
+        }
+      ],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "task.resi_same_as_mailing",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_same_as_mailing_ind",
+          "rule_id": "imm5708.contact_information_resi_same_as_mailing_ind",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_street_num",
+          "rule_id": "imm5708.contact_information_resi_street_num"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_streetname",
+          "rule_id": "imm5708.contact_information_resi_streetname"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_apt_unit",
+          "rule_id": "imm5708.contact_information_resi_apt_unit"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_city",
+          "rule_id": "imm5708.contact_information_resi_city"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_prov",
+          "rule_id": "imm5708.contact_information_resi_prov"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_postal_code",
+          "rule_id": "imm5708.contact_information_resi_postal_code"
+        },
+        {
+          "form_id": "IMM5708",
+          "field_id": "contact_information_resi_country",
+          "rule_id": "imm5708.contact_information_resi_country"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.restoration_requested",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "applying_for_restore_stat",
+          "rule_id": "imm5708.applying_for_restore_stat",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.service_language",
+      "domain": [
+        "en",
+        "fr"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "service_in",
+          "rule_id": "imm5708.service_in",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.spouse_family_name",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_family_name",
+          "rule_id": "imm5708.marital_status_current_family_name",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.marital_status",
+            "in": [
+              "married",
+              "common_law"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.spouse_given_name",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_given_name",
+          "rule_id": "imm5708.marital_status_current_given_name",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.marital_status",
+            "in": [
+              "married",
+              "common_law"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.spouse_pr_or_citizen",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "marital_status_current_spouse_status",
+          "rule_id": "imm5708.marital_status_current_spouse_status",
+          "transform": "option_map",
+          "applies_when": {
+            "task_input": "task.marital_status",
+            "in": [
+              "married",
+              "common_law"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.telephone_or_address",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5476",
+          "field_id": "SectionA.TelephoneOrAddress",
+          "rule_id": "imm5476.task.telephone_or_address",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5476"
+      ]
+    },
+    {
+      "ref": "task.trp_requested",
+      "domain": [
+        "no",
+        "yes"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "applying_for_trp",
+          "rule_id": "imm5708.applying_for_trp",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.us_card_expiry",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "uscard_us_carddocs_expiry_date",
+          "rule_id": "imm5708.uscard_us_carddocs_expiry_date",
+          "transform": "iso_date.full",
+          "applies_when": {
+            "task_input": "task.has_us_pr_card",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.us_card_number",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "uscard_us_carddocs_doc_num",
+          "rule_id": "imm5708.uscard_us_carddocs_doc_num",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.has_us_pr_card",
+            "in": [
+              "yes"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_from_date",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_from_date",
+          "rule_id": "imm5708.details_of_visit_from_date",
+          "transform": "iso_date.full",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_purpose",
+      "domain": [
+        "business",
+        "family_visit",
+        "other",
+        "returning_student",
+        "returning_worker",
+        "short_term_studies",
+        "super_visa",
+        "tourism",
+        "visit"
+      ],
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_purpose",
+          "rule_id": "imm5708.details_of_visit_purpose",
+          "transform": "option_map",
+          "applies_when": null
+        }
+      ],
+      "conditions": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_other",
+          "rule_id": "imm5708.details_of_visit_other"
+        }
+      ],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_purpose_other",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_other",
+          "rule_id": "imm5708.details_of_visit_other",
+          "transform": "identity",
+          "applies_when": {
+            "task_input": "task.visit_purpose",
+            "in": [
+              "other"
+            ]
+          }
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_rec1_address",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_visit_list_rec1_addr",
+          "rule_id": "imm5708.details_of_visit_visit_list_rec1_addr",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_rec1_name",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_visit_list_rec1_name",
+          "rule_id": "imm5708.details_of_visit_visit_list_rec1_name",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_rec1_relationship",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_visit_list_rec1_relationship",
+          "rule_id": "imm5708.details_of_visit_visit_list_rec1_relationship",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_rec2_address",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_visit_list_rec2_addr",
+          "rule_id": "imm5708.details_of_visit_visit_list_rec2_addr",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_rec2_name",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_visit_list_rec2_name",
+          "rule_id": "imm5708.details_of_visit_visit_list_rec2_name",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_rec2_relationship",
+      "domain": null,
+      "none_allowed": true,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_visit_list_rec2_relationship",
+          "rule_id": "imm5708.details_of_visit_visit_list_rec2_relationship",
+          "transform": "identity",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    },
+    {
+      "ref": "task.visit_to_date",
+      "domain": null,
+      "none_allowed": false,
+      "targets": [
+        {
+          "form_id": "IMM5708",
+          "field_id": "details_of_visit_to_date",
+          "rule_id": "imm5708.details_of_visit_to_date",
+          "transform": "iso_date.full",
+          "applies_when": null
+        }
+      ],
+      "conditions": [],
+      "forms": [
+        "IMM5708"
+      ]
+    }
+  ],
+  "proposal_fields": {
+    "P1-name-atoms": [
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionA.FamilyName",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionA.GivenName",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.FamilyName",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.GivenName",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionD.FamilyName",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionD.GivenName",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "personal_details_name_family_name",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "personal_details_name_given_name",
+        "mvp_status": "pending_proposal"
+      }
+    ],
+    "P2-address-atoms": [
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_resi_apt_unit",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_resi_city",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_resi_country",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_resi_postal_code",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_resi_prov",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_resi_street_num",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_resi_streetname",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "personal_details_current_cor_country",
+        "mvp_status": "pending_proposal"
+      }
+    ],
+    "P3-read-interfaces": [
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionA.Email",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_email",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "nat_id_countryof_issue",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "nat_id_doc_num",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "nat_id_expiry_date",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "nat_id_issue_date",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "passport_countryof_issue",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "passport_expiry_date",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "passport_israel_passport_indicator",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "passport_issue_date",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "passport_passport_num",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "personal_details_citizenship",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "personal_details_pob_place_birth_city",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "personal_details_pob_place_birth_country",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "personal_details_sex",
+        "mvp_status": "pending_proposal"
+      }
+    ],
+    "P4-read-provenance": [],
+    "P5-representative-licence": [
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Compensated.CICC",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Compensated.CICCMembershipID",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Compensated.LawSociety",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Compensated.LawSocietyMembershipID",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Compensated.LawSocietyProvince",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Compensated.QuebecLaw",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Compensated.QuebecMembershipID",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Address.AptUnit",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Address.City",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Address.Country",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Address.PostalCode",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Address.Province",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Address.StreetName",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Address.StreetNum",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Fax.CountryCode",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Fax.Number",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Lawyer",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.MembershipID",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Organization",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Phone.CountryCode",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.ContactInformation.Phone.Number",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.CICC",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.CICCMembershipID",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.FriendOrFamilyMember",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.LawSociety",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.LawSocietyMembershipID",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.LawSocietyProvince",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.Other",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.OtherDetail",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.QuebecLaw",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionB.Uncompensated.QuebecMembershipID",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5476",
+        "field_id": "SectionD.Organization",
+        "mvp_status": "anypdf_uncertified"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_fax_actual_number",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_fax_area_code",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_fax_country_code",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_fax_ext",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_fax_first_three",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_fax_intl_number",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_fax_last_four",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_phone_actual_number",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_phone_area_code",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_phone_country_code",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_phone_ext",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_phone_first_three",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "contact_information_phone_last_four",
+        "mvp_status": "pending_proposal"
+      }
+    ],
+    "P6-education-employment": [
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_city",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_country",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_field_of_study",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_from_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_from_yyyy",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_school",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_to_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "education_to_yyyy",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_city",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_country",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_employer",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_from_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_from_yyyy",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_occupation",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_to_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec1_to_yyyy",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_city",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_country",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_employer",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_from_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_from_yyyy",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_occupation",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_to_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec2_to_yyyy",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_city",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_country",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_employer",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_from_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_from_yyyy",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_occupation",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_to_mm",
+        "mvp_status": "pending_proposal"
+      },
+      {
+        "form_id": "IMM5708",
+        "field_id": "employment_emp_rec3_to_yyyy",
+        "mvp_status": "pending_proposal"
+      }
+    ]
+  },
+  "contract_sha256": "d913def34b83e4310a4257a5439594035cd3959ab55c3c31b2115ff440f32238"
+}

@@ -82,4 +82,15 @@ fn repair_install_leaves_only_current_and_keeps_user_state() {
     assert!(!hostcache.join("easybooks/0.0.1").exists());
     assert!(hostcache.join("easybooks").join(version).exists());
     assert!(othercache.join("easybooks/0.0.1").exists());
+    let bin_entry = home.join("bin/easybooks");
+    assert!(fs::symlink_metadata(&bin_entry)
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert_eq!(
+        fs::read_link(&bin_entry).unwrap(),
+        std::path::PathBuf::from(format!(
+            "../plugins/easybooks/current/bin/{platform}/easybooks"
+        ))
+    );
 }

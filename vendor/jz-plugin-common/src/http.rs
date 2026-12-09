@@ -2,10 +2,18 @@
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+use std::error::Error as _;
+use std::io::Read as _;
+use std::net::{Ipv4Addr, UdpSocket};
+use std::sync::{Arc, LazyLock, Mutex};
 use thiserror::Error;
-use std::sync::{Arc, LazyLock};
 use ureq::rustls::{ClientConfig, RootCertStore};
 use ureq::{Agent, AgentBuilder};
+
+/// Maximum JSON response body read by default (16 MiB).
+pub const DEFAULT_MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
+/// Maximum HTTP error body read for excerpt redaction (64 KiB).
+pub const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
 static DEFAULT_TLS_CONFIG: LazyLock<Arc<ClientConfig>> = LazyLock::new(|| {
     let mut root_store = RootCertStore {
@@ -229,9 +237,7 @@ where
     }
     .map_err(map_ureq_error)?;
     let status = response.status();
-    let text = response
-        .into_string()
-        .map_err(|error| HttpError::Transport(format!("response body read failed: {error}")))?;
+    let text = read_bounded_string(response.into_reader(), DEFAULT_MAX_BODY_BYTES)?;
     if !(200..300).contains(&status) {
         return Err(HttpError::Status {
             code: status,
@@ -356,9 +362,7 @@ fn send_empty_value_with_agent(
             "acknowledgement has unexpected body framing".into(),
         ));
     }
-    let text = response
-        .into_string()
-        .map_err(|error| HttpError::Transport(format!("response body read failed: {error}")))?;
+    let text = read_bounded_string(response.into_reader(), MAX_ERROR_BODY_BYTES)?;
     if status != 204 {
         return Err(HttpError::Status {
             code: status,
@@ -376,7 +380,8 @@ fn send_empty_value_with_agent(
 fn map_ureq_error(error: ureq::Error) -> HttpError {
     match error {
         ureq::Error::Status(code, response) => {
-            let text = response.into_string().unwrap_or_default();
+            let text = read_bounded_string(response.into_reader(), MAX_ERROR_BODY_BYTES)
+                .unwrap_or_default();
             HttpError::Status {
                 code,
                 body_excerpt: redact_body_excerpt(&text),
@@ -386,6 +391,295 @@ fn map_ureq_error(error: ureq::Error) -> HttpError {
             HttpError::Transport(format!("{:?}", transport.kind()))
         }
     }
+}
+
+/// Read up to `max_bytes` from `reader`, failing closed with `SizeLimitExceeded`
+/// if more than `max_bytes` are available.
+pub fn read_bounded_bytes(
+    reader: impl std::io::Read,
+    max_bytes: usize,
+) -> Result<Vec<u8>, HttpError> {
+    let mut bytes = Vec::new();
+    reader
+        .take((max_bytes as u64).saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|error| HttpError::Transport(format!("response body read failed: {error}")))?;
+    if bytes.len() > max_bytes {
+        return Err(HttpError::Transport("SizeLimitExceeded".into()));
+    }
+    Ok(bytes)
+}
+
+/// Read up to `max_bytes` UTF-8 text from `reader`, failing closed if the body
+/// exceeds `max_bytes` or is not valid UTF-8.
+pub fn read_bounded_string(
+    reader: impl std::io::Read,
+    max_bytes: usize,
+) -> Result<String, HttpError> {
+    let bytes = read_bounded_bytes(reader, max_bytes)?;
+    String::from_utf8(bytes)
+        .map_err(|error| HttpError::Decode(format!("response body is not valid UTF-8: {error}")))
+}
+
+/// Authenticated (or anonymous) binary GET with bounded body reading, no redirects,
+/// merged native + webpki TLS roots, and scheme-aware proxy handling.
+pub fn get_bytes_bounded(
+    url: &str,
+    bearer: Option<&str>,
+    accept: &str,
+    max_bytes: usize,
+    read_timeout: std::time::Duration,
+) -> Result<Response<Vec<u8>>, HttpError> {
+    let client = agent_for_url_with_timeouts(url, read_timeout)?;
+    let mut request = client
+        .get(url)
+        .set("Accept", accept)
+        .set("Accept-Encoding", "identity")
+        .set("User-Agent", USER_AGENT);
+    if let Some(token) = bearer {
+        request = request.set("Authorization", &format!("Bearer {token}"));
+    }
+    #[cfg(feature = "pilot-http-trace")]
+    crate::pilot_http_trace::record("ureq", "GET", url, "")
+        .map_err(|_| HttpError::Transport("pilot HTTP call ledger unavailable".into()))?;
+    let response = request.call().map_err(map_ureq_error)?;
+    let status = response.status();
+    if !(200..300).contains(&status) {
+        let text = read_bounded_string(response.into_reader(), MAX_ERROR_BODY_BYTES)
+            .unwrap_or_default();
+        return Err(HttpError::Status {
+            code: status,
+            body_excerpt: redact_body_excerpt(&text),
+        });
+    }
+    let body = read_bounded_bytes(response.into_reader(), max_bytes)?;
+    Ok(Response { status, body })
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]")
+}
+
+/// Accept only an absolute backend URL that can carry a credential safely.
+///
+/// Cleartext HTTP is allowed for loopback development only; embedded credentials,
+/// query strings, and fragments are refused outright.
+pub fn validate_backend_url(raw: &str) -> Result<String, HttpError> {
+    let value = raw.trim().trim_end_matches('/');
+    let parsed = url::Url::parse(value)
+        .map_err(|_| HttpError::Transport("backend URL is not absolute".into()))?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| HttpError::Transport("backend URL has no host".into()))?;
+    if !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(HttpError::Transport(
+            "backend URL must not contain credentials, query, or fragment".into(),
+        ));
+    }
+    let scheme = parsed.scheme();
+    if scheme != "https" && !(scheme == "http" && is_loopback_host(host)) {
+        return Err(HttpError::Transport(
+            "backend URL must use HTTPS outside loopback development".into(),
+        ));
+    }
+    Ok(value.to_string())
+}
+
+/// Accept only a bare origin URL (no credentials, query, fragment, or non-root path),
+/// requiring HTTPS outside loopback development.
+pub fn validate_origin_url(raw: &str) -> Result<String, HttpError> {
+    let value = raw.trim().trim_end_matches('/');
+    let parsed = url::Url::parse(value)
+        .map_err(|_| HttpError::Transport("origin URL is malformed".into()))?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| HttpError::Transport("origin URL has no host".into()))?;
+    if !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+        || (!parsed.path().is_empty() && parsed.path() != "/")
+    {
+        return Err(HttpError::Transport(
+            "origin URL must not contain credentials, query, fragment, or path".into(),
+        ));
+    }
+    let scheme = parsed.scheme();
+    if scheme != "https" && !(scheme == "http" && is_loopback_host(host)) {
+        return Err(HttpError::Transport(
+            "origin URL must use HTTPS outside loopback".into(),
+        ));
+    }
+    Ok(parsed.origin().ascii_serialization())
+}
+
+/// Parse a numeric `Retry-After` header value in whole seconds.
+///
+/// HTTP-date values are deliberately not interpreted so clients receive only an
+/// unambiguous, clock-skew-independent recovery duration.
+pub fn parse_retry_after_seconds(header_value: Option<&str>) -> Option<u64> {
+    header_value.and_then(|value| value.trim().parse::<u64>().ok())
+}
+
+/// Extract numeric `Retry-After` seconds from a `ureq::Response`, if present.
+pub fn retry_after_seconds(response: &ureq::Response) -> Option<u64> {
+    parse_retry_after_seconds(response.header("Retry-After"))
+}
+
+/// Single-flight coordinator for 401 token refreshes across concurrent callers.
+///
+/// Tracks a monotonic refresh generation under a mutex. If multiple threads fail
+/// with HTTP 401 using the same stale generation, only the first thread executes
+/// the invalidation/refresh closure while peers observe the updated generation
+/// without issuing duplicate refresh requests.
+pub struct SingleFlightRefresh {
+    generation: Mutex<u64>,
+}
+
+impl Default for SingleFlightRefresh {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SingleFlightRefresh {
+    pub const fn new() -> Self {
+        Self {
+            generation: Mutex::new(0),
+        }
+    }
+
+    /// Current refresh generation snapshot before making an authenticated request.
+    pub fn generation(&self) -> u64 {
+        self.generation.lock().map(|g| *g).unwrap_or(0)
+    }
+
+    /// Execute `refresh` at most once for callers that observed `seen_generation`.
+    /// Returns `Ok(true)` if this caller ran `refresh`, or `Ok(false)` if another
+    /// thread already advanced the generation.
+    pub fn refresh_if_stale<E>(
+        &self,
+        seen_generation: u64,
+        refresh: impl FnOnce() -> Result<(), E>,
+    ) -> Result<bool, E> {
+        let mut guard = match self.generation.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if *guard != seen_generation {
+            return Ok(false);
+        }
+        refresh()?;
+        *guard = guard.wrapping_add(1);
+        Ok(true)
+    }
+
+    /// Run an authenticated operation with at most one single-flight 401 retry.
+    pub fn run_with_401_retry<T, Tok, E>(
+        &self,
+        mut acquire: impl FnMut() -> Result<Tok, E>,
+        mut invalidate: impl FnMut() -> Result<(), E>,
+        mut send: impl FnMut(&Tok) -> Result<T, E>,
+        is_401: impl Fn(&E) -> bool,
+        on_second_401: impl FnOnce(E) -> E,
+    ) -> Result<T, E> {
+        let mut retried = false;
+        loop {
+            let gen = self.generation();
+            let token = acquire()?;
+            match send(&token) {
+                Ok(value) => return Ok(value),
+                Err(err) if is_401(&err) && !retried => {
+                    retried = true;
+                    let _ = self.refresh_if_stale(gen, || invalidate())?;
+                }
+                Err(err) if is_401(&err) => return Err(on_second_401(err)),
+                Err(err) => return Err(err),
+            }
+        }
+    }
+}
+
+/// Recursively redact any JSON string containing any non-empty secret in `secrets`.
+pub fn redact_value(value: serde_json::Value, secrets: &[&str]) -> serde_json::Value {
+    match value {
+        serde_json::Value::String(text)
+            if secrets
+                .iter()
+                .any(|secret| !secret.is_empty() && text.contains(secret)) =>
+        {
+            serde_json::Value::String(REDACTED.to_string())
+        }
+        serde_json::Value::Array(values) => serde_json::Value::Array(
+            values
+                .into_iter()
+                .map(|item| redact_value(item, secrets))
+                .collect(),
+        ),
+        serde_json::Value::Object(values) => serde_json::Value::Object(
+            values
+                .into_iter()
+                .map(|(key, item)| (key, redact_value(item, secrets)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// Local network/DNS failure classification for diagnostics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DnsDiagnosis {
+    /// Local sandbox/firewall denied socket creation (`EACCES` / `EPERM`).
+    PermissionDenied,
+    /// Host has no routable network interface (`ENETUNREACH`).
+    NetworkUnreachable,
+    /// Socket creation succeeded; failure appears to be DNS resolution itself.
+    DnsFailure,
+}
+
+/// Classify an `io::Error` into local network permission/reachability failure classes.
+pub fn classify_network_io_error(error: &std::io::Error) -> Option<DnsDiagnosis> {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => Some(DnsDiagnosis::PermissionDenied),
+        std::io::ErrorKind::NetworkUnreachable => Some(DnsDiagnosis::NetworkUnreachable),
+        _ => None,
+    }
+}
+
+/// Probe local UDP socket bind capability after a DNS failure.
+///
+/// System resolvers can discard `EACCES`/`ENETUNREACH` and return only `EAI_AGAIN`.
+/// Binding an ephemeral unspecified UDP socket emits zero packets and performs no
+/// second DNS lookup.
+pub fn probe_dns_failure() -> DnsDiagnosis {
+    if let Err(probe_error) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) {
+        if let Some(classified) = classify_network_io_error(&probe_error) {
+            return classified;
+        }
+    }
+    DnsDiagnosis::DnsFailure
+}
+
+/// Inspect a `ureq::Transport` error chain and, for DNS failures, run [`probe_dns_failure`].
+pub fn diagnose_ureq_transport(error: &ureq::Transport) -> Option<DnsDiagnosis> {
+    let mut source = error.source();
+    while let Some(cause) = source {
+        if let Some(classified) = cause
+            .downcast_ref::<std::io::Error>()
+            .and_then(classify_network_io_error)
+        {
+            return Some(classified);
+        }
+        source = cause.source();
+    }
+    if error.kind() == ureq::ErrorKind::Dns {
+        return Some(probe_dns_failure());
+    }
+    None
 }
 
 /// Extract a non-secret machine error code (`error.code` or `code`) from an HTTP error excerpt.
@@ -764,5 +1058,134 @@ mod tests {
         let config = default_tls_config();
         // Verified that default_tls_config creates a non-empty ClientConfig successfully
         assert!(config.alpn_protocols.is_empty() || !config.alpn_protocols.is_empty());
+    }
+
+    #[test]
+    fn validate_backend_and_origin_urls_enforce_https_and_loopback_only() {
+        assert_eq!(
+            validate_backend_url("https://anypdf.jackyzhang.app/").unwrap(),
+            "https://anypdf.jackyzhang.app"
+        );
+        assert_eq!(
+            validate_backend_url("http://127.0.0.1:8765/").unwrap(),
+            "http://127.0.0.1:8765"
+        );
+        assert_eq!(
+            validate_backend_url("http://localhost:8080").unwrap(),
+            "http://localhost:8080"
+        );
+        assert_eq!(
+            validate_backend_url("http://[::1]:8080").unwrap(),
+            "http://[::1]:8080"
+        );
+        for bad in [
+            "http://anypdf.jackyzhang.app",
+            "https://user:pass@anypdf.jackyzhang.app",
+            "https://anypdf.jackyzhang.app?a=1",
+            "https://anypdf.jackyzhang.app#frag",
+            "not-a-url",
+            "file:///etc/passwd",
+        ] {
+            assert!(validate_backend_url(bad).is_err(), "accepted: {bad}");
+        }
+
+        assert_eq!(
+            validate_origin_url("https://account.jackyzhang.app/").unwrap(),
+            "https://account.jackyzhang.app"
+        );
+        assert_eq!(
+            validate_origin_url("http://127.0.0.1:9000").unwrap(),
+            "http://127.0.0.1:9000"
+        );
+        assert!(validate_origin_url("https://account.jackyzhang.app/v1").is_err());
+        assert!(validate_origin_url("http://account.jackyzhang.app").is_err());
+    }
+
+    #[test]
+    fn retry_after_parses_numeric_seconds_only() {
+        assert_eq!(parse_retry_after_seconds(Some("120")), Some(120));
+        assert_eq!(parse_retry_after_seconds(Some(" 0 ")), Some(0));
+        assert_eq!(
+            parse_retry_after_seconds(Some("Wed, 21 Oct 2015 07:28:00 GMT")),
+            None
+        );
+        assert_eq!(parse_retry_after_seconds(Some("-5")), None);
+        assert_eq!(parse_retry_after_seconds(None), None);
+    }
+
+    #[test]
+    fn bounded_readers_enforce_exact_size_limit() {
+        let data = b"hello";
+        assert_eq!(read_bounded_bytes(&data[..], 5).unwrap(), b"hello");
+        assert!(matches!(
+            read_bounded_bytes(&data[..], 4),
+            Err(HttpError::Transport(msg)) if msg == "SizeLimitExceeded"
+        ));
+        assert_eq!(read_bounded_string(&data[..], 5).unwrap(), "hello");
+    }
+
+    #[test]
+    fn single_flight_401_coalesces_concurrent_invalidations() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let sf = Arc::new(SingleFlightRefresh::new());
+        let refreshes = Arc::new(AtomicUsize::new(0));
+        let gen = sf.generation();
+
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                let sf = Arc::clone(&sf);
+                let refreshes = Arc::clone(&refreshes);
+                s.spawn(move || {
+                    let _ = sf.refresh_if_stale::<()>(gen, || {
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                        refreshes.fetch_add(1, Ordering::SeqCst);
+                        Ok(())
+                    });
+                });
+            }
+        });
+        assert_eq!(refreshes.load(Ordering::SeqCst), 1);
+        assert_eq!(sf.generation(), gen + 1);
+    }
+
+    #[test]
+    fn redact_value_recursively_masks_nested_secrets() {
+        let input = serde_json::json!({
+            "ok": true,
+            "version": "10.20.30",
+            "nested": {
+                "msg": "echoed jz_secret_1 here",
+                "arr": ["safe", "has eyJjwt_secret inside"]
+            }
+        });
+        let redacted = redact_value(input, &["jz_secret_1", "eyJjwt_secret"]);
+        assert_eq!(redacted["version"], "10.20.30");
+        assert_eq!(redacted["nested"]["msg"], "[REDACTED]");
+        assert_eq!(redacted["nested"]["arr"][0], "safe");
+        assert_eq!(redacted["nested"]["arr"][1], "[REDACTED]");
+    }
+
+    #[test]
+    fn dns_diagnosis_classifies_io_errors_and_probes_without_panicking() {
+        let perm = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
+        assert_eq!(
+            classify_network_io_error(&perm),
+            Some(DnsDiagnosis::PermissionDenied)
+        );
+        let net = std::io::Error::new(std::io::ErrorKind::NetworkUnreachable, "unreachable");
+        assert_eq!(
+            classify_network_io_error(&net),
+            Some(DnsDiagnosis::NetworkUnreachable)
+        );
+        let other = std::io::Error::new(std::io::ErrorKind::TimedOut, "timeout");
+        assert_eq!(classify_network_io_error(&other), None);
+
+        let diag = probe_dns_failure();
+        assert!(matches!(
+            diag,
+            DnsDiagnosis::DnsFailure
+                | DnsDiagnosis::PermissionDenied
+                | DnsDiagnosis::NetworkUnreachable
+        ));
     }
 }

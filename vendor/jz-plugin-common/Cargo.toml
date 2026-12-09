@@ -11,9 +11,12 @@ a2a-client = { package = "a2a-client-lf", version = "=0.2.3", default-features =
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"], optional = true }
 tokio = { version = "1", features = ["rt", "time", "net"], optional = true }
 futures = { version = "0.3", optional = true }
+aes-gcm = "0.10"
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 fs4 = "0.13"
+getrandom = "0.2"
+hkdf = "0.12"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -32,7 +35,13 @@ rand_core = { version = "0.6", features = ["getrandom"], optional = true }
 # device_proof refuses every other platform itself.
 keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native"], optional = true }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [features]
+# Admin plane (operator-only routes /v1/admin/*, admin.json slot, aud=portal + scopes=["admin"]).
+# Opt-in ONLY — MUST NEVER be in default features or enabled for public user plugins.
+admin-plane = []
 # One ECDSA P-256 device key per computer for AnyWrite-style device-proof audiences
 # (contracts/device-proof-v1.md). Off by default; existing consumers are unaffected.
 device-proof = ["dep:p256", "dep:rand_core", "dep:keyring"]
@@ -50,4 +59,4 @@ tempfile = "3"
 
 [[example]]
 name = "pair_a2a_probe"
-required-features = ["pair-a2a"]
+required-features = ["pair-a2a", "admin-plane"]

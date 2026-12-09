@@ -8,5 +8,6 @@
 pub mod resolve;
 
 pub use resolve::{
-    current_platform, detect_cache_status, redact_home, resolve_binary, CacheStatus,
+    anymail_binary_name, binary_name, current_platform, detect_cache_status, redact_home,
+    resolve_anymail_binary, resolve_binary, CacheStatus,
 };

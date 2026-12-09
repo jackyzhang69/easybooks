@@ -121,26 +121,15 @@ impl ApiClient {
 
 fn accountd_get_json(accountd_base: &str, url: &str) -> Result<Value> {
     let accountd_base = accountd_base.trim_end_matches('/');
-    let mut auth_retry = false;
-    loop {
-        let jwt = auth::exchange(&PLUGIN_IDENTITY, accountd_base).map_err(map_auth_error)?;
-        match http::send_json_value("GET", url, Some(&jwt.token), None) {
-            Ok(response) => return Ok(response.body),
-            Err(HttpError::Status { code: 401, .. }) if !auth_retry => {
-                auth_retry = true;
-                auth::invalidate_exchange_cache(&PLUGIN_IDENTITY, accountd_base)
-                    .map_err(map_auth_error)?;
-            }
-            Err(HttpError::Status { code: 401, .. }) => {
-                return Err(map_auth_error(AuthError::Unauthorized));
-            }
-            Err(HttpError::Status { code, body_excerpt }) => {
-                bail!("Tell Jacky remote_error: {body_excerpt} (HTTP {code})");
-            }
-            Err(HttpError::Transport(message) | HttpError::Decode(message)) => {
-                bail!("Tell Jacky request failed: {message}");
-            }
+    match auth::get_product::<Value>(&PLUGIN_IDENTITY, accountd_base, url) {
+        Ok(response) => Ok(response.body),
+        Err(AuthError::Http(HttpError::Status { code, body_excerpt })) => {
+            bail!("Tell Jacky remote_error: {body_excerpt} (HTTP {code})");
         }
+        Err(AuthError::Http(HttpError::Transport(message) | HttpError::Decode(message))) => {
+            bail!("Tell Jacky request failed: {message}");
+        }
+        Err(other) => Err(map_auth_error(other)),
     }
 }
 
@@ -154,6 +143,8 @@ fn map_auth_error(error: AuthError) -> anyhow::Error {
         ),
         AuthError::WrongAudience => anyhow::anyhow!("exchanged JWT audience mismatch"),
         AuthError::Malformed => anyhow::anyhow!("exchanged JWT is malformed or missing required claims"),
+        AuthError::DeviceSwapCooldown { message, .. } => anyhow::anyhow!("{message}"),
+        AuthError::ClientUpgradeRequired { message } => anyhow::anyhow!("{message}"),
         AuthError::Http(http_error) => anyhow::anyhow!("accountd request failed: {http_error}"),
     }
 }
@@ -170,7 +161,7 @@ fn parse_json_response(response: Response) -> Result<Value> {
     let value: Value = serde_json::from_str(&body).with_context(|| {
         format!(
             "parsing JSON response (HTTP {status}): {}",
-            truncate(&body, 200)
+            http::redact_body_excerpt(&body)
         )
     })?;
     if !status.is_success() {
@@ -182,12 +173,4 @@ fn parse_json_response(response: Response) -> Result<Value> {
         bail!("HTTP {status}: {message}");
     }
     Ok(value)
-}
-
-fn truncate(s: &str, n: usize) -> String {
-    if s.len() <= n {
-        s.to_string()
-    } else {
-        format!("{}…", &s[..n])
-    }
 }

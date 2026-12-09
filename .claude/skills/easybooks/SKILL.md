@@ -105,7 +105,7 @@ Record income and expenses:
 - `tx update <transaction_id> [--amount <d>] [--date <YYYY-MM-DD>] [--description <t>] [--category <name>] [--notes <t>] [--dry-run]` — changes the given fields.
 - `tx delete <transaction_id> --force` — permanently deletes a transaction; refuses without `--force`.
 - `gmail record --json '<json>' [--dry-run]` — records receipts that an agent extracted from Gmail (`source_id` is the Gmail message id).
-- `gmail sync` — placeholder that reports native Gmail sync is not available yet.
+- `gmail sync [--account <id>] [--mailbox <m>] [--query <q>] [--limit <n>] [--page-token <t>] [--classification business|personal] [--category <name>] [--dry-run] [--no-attachments]` — fetches receipt candidates through AnyMail and records them with receipt attachments idempotently; `--dry-run` previews without writing.
 
 Invoices:
 
@@ -165,11 +165,10 @@ through one bundled CLI instead of touching the database or backend directly.
 
 ## Binary
 
-Prefer `$EASYBOOKS_BIN` if it points at a runnable `easybooks` binary. Otherwise
-use the canonical current package
-`~/.jackyzhang.app/plugins/easybooks/current/bin/<platform>/easybooks`
-(`easybooks.exe` on `win32-x64`); `<platform>` is `darwin-arm64`, `linux-x64` or
-`win32-x64`. `command -v easybooks` / PATH is last resort
+Resolve `easybooks` in this order (never trusting ambient `PATH` first):
+`$EASYBOOKS_BIN` -> `~/.jackyzhang.app/bin/easybooks` -> `~/.jackyzhang.app/plugins/easybooks/current/bin/<platform>/easybooks`
+(`easybooks.exe` on `win32-x64`; `<platform>` is `darwin-arm64`, `linux-x64` or
+`win32-x64`). On first run from a fresh host cache, run the packaged `bin/<platform>/easybooks` bootstrap stub once to materialize `current` and `~/.jackyzhang.app/bin/easybooks`. `command -v easybooks` / PATH is last resort
 only. Export `EASYBOOKS_BIN` once per session; every later command uses that path.
 
 ## Operating rules

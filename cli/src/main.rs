@@ -75,91 +75,10 @@ enum Command {
     /// Open a live support connection with Jacky's assistant and exchange messages over it.
     #[command(subcommand)]
     Pair(PairCmd),
-    /// Private operator surface (Tell Jacky admin feedback). Requires admin.json.
-    #[command(hide = true)]
-    Admin(AdminCommand),
     /// Print the complete public command surface of this binary as JSON (schema plugin-cli-commands-v2); changes nothing.
     #[command(name = "commands")]
     CliCommands {
         /// Always JSON; accepted so `easybooks commands --json` is the contract.
-        #[arg(long, default_value_t = false)]
-        json: bool,
-    },
-}
-
-#[derive(Args)]
-struct AdminCommand {
-    #[command(subcommand)]
-    command: AdminSubcommand,
-}
-
-#[derive(Subcommand)]
-enum AdminSubcommand {
-    /// Install platform admin jz_ into ~/.jackyzhang.app/token/admin.json (stdin).
-    Login(AdminLoginArgs),
-    /// Tell Jacky admin feedback for plugin_id=easybooks
-    Feedback(AdminFeedbackCommand),
-}
-
-#[derive(Args)]
-struct AdminLoginArgs {
-    #[arg(long, help = "Read exactly one admin jz_ line from stdin")]
-    token_stdin: bool,
-}
-
-#[derive(Args)]
-struct AdminFeedbackCommand {
-    #[command(subcommand)]
-    command: AdminFeedbackSubcommand,
-}
-
-#[derive(Subcommand)]
-enum AdminFeedbackSubcommand {
-    List {
-        #[arg(long)]
-        status: Option<String>,
-        #[arg(long, conflicts_with = "status")]
-        all: bool,
-        #[arg(long, default_value_t = 20)]
-        limit: usize,
-        #[arg(long, default_value_t = false)]
-        json: bool,
-    },
-    Get {
-        #[arg(long)]
-        id: String,
-        #[arg(long, default_value_t = false)]
-        json: bool,
-    },
-    Triage {
-        #[arg(long)]
-        id: String,
-        #[arg(long)]
-        message: String,
-        #[arg(long)]
-        request_key: String,
-        #[arg(long, default_value_t = false)]
-        json: bool,
-    },
-    Close {
-        #[arg(long)]
-        id: String,
-        #[arg(long)]
-        message: String,
-        #[arg(long)]
-        request_key: String,
-        #[arg(long, default_value_t = false)]
-        json: bool,
-    },
-    DirectClose {
-        #[arg(long)]
-        id: String,
-        #[arg(long)]
-        ack_message: String,
-        #[arg(long)]
-        resolution_message: String,
-        #[arg(long)]
-        request_key: String,
         #[arg(long, default_value_t = false)]
         json: bool,
     },
@@ -732,8 +651,55 @@ enum GmailSub {
         #[arg(long = "dry-run", default_value_t = false)]
         dry_run: bool,
     },
-    /// Placeholder that only reports that native Gmail sync is not available yet; changes nothing.
-    Sync,
+    /// Fetch receipt candidates via canonical AnyMail and record them (with receipt attachments) idempotently; --dry-run previews without writing.
+    Sync(GmailSyncArgs),
+}
+
+#[derive(Args)]
+struct GmailSyncArgs {
+    /// Optional AnyMail local account id (defaults to the sole active Gmail account in AnyMail).
+    #[arg(long)]
+    account: Option<String>,
+    /// Mailbox or label scope forwarded to AnyMail (default: INBOX; ALL searches all Gmail).
+    #[arg(long)]
+    mailbox: Option<String>,
+    /// Optional Gmail search query forwarded to AnyMail (default: receipt OR invoice).
+    #[arg(long)]
+    query: Option<String>,
+    /// Maximum number of candidate messages to fetch (1..=50).
+    #[arg(long)]
+    limit: Option<u32>,
+    /// Opaque continuation token from a prior sync page.
+    #[arg(long = "page-token")]
+    page_token: Option<String>,
+    /// Optional default classification for extracted transactions.
+    #[arg(long, value_enum)]
+    classification: Option<Classification>,
+    /// Optional default category name for extracted transactions.
+    #[arg(long)]
+    category: Option<String>,
+    /// Preview extracted entries and planned attachments without writing to EasyBooks.
+    #[arg(long = "dry-run", default_value_t = false)]
+    dry_run: bool,
+    /// Skip uploading candidate receipt attachments after recording transactions.
+    #[arg(long = "no-attachments", default_value_t = false)]
+    no_attachments: bool,
+}
+
+impl GmailSyncArgs {
+    fn into_sync_args(self) -> gmail::SyncArgs {
+        gmail::SyncArgs {
+            account: self.account,
+            mailbox: self.mailbox,
+            query: self.query,
+            limit: self.limit,
+            page_token: self.page_token,
+            classification: self.classification.map(|c| c.as_str().to_string()),
+            category: self.category,
+            dry_run: self.dry_run,
+            no_attachments: self.no_attachments,
+        }
+    }
 }
 
 #[derive(Args)]
@@ -1018,7 +984,7 @@ fn dispatch(command: Command, base_url_arg: Option<String>) -> Result<()> {
         },
         Command::Gmail(cmd) => match cmd.command {
             GmailSub::Record { json, dry_run } => gmail::record(&client, &json, dry_run),
-            GmailSub::Sync => gmail::sync(),
+            GmailSub::Sync(args) => gmail::sync(&client, args.into_sync_args()),
         },
         Command::Rules(cmd) => match cmd.command {
             RulesSub::List => rules::list(&client),
@@ -1077,51 +1043,6 @@ fn dispatch(command: Command, base_url_arg: Option<String>) -> Result<()> {
             } => pair::result(ok, error.as_deref(), envelope_json.as_deref(), json),
             PairCmd::Close { reason, json } => pair::close(&reason, json),
         },
-
-        Command::Admin(cmd) => match cmd.command {
-            AdminSubcommand::Login(args) => {
-                if !args.token_stdin {
-                    anyhow::bail!("admin login requires --token-stdin");
-                }
-                commands::admin_feedback::login_admin_from_stdin()
-            }
-            AdminSubcommand::Feedback(fb) => match fb.command {
-                AdminFeedbackSubcommand::List {
-                    status,
-                    all,
-                    limit,
-                    json,
-                } => commands::admin_feedback::list(status.as_deref(), all, limit, json),
-                AdminFeedbackSubcommand::Get { id, json } => {
-                    commands::admin_feedback::get(&id, json)
-                }
-                AdminFeedbackSubcommand::Triage {
-                    id,
-                    message,
-                    request_key,
-                    json,
-                } => commands::admin_feedback::triage(&id, &message, &request_key, json),
-                AdminFeedbackSubcommand::Close {
-                    id,
-                    message,
-                    request_key,
-                    json,
-                } => commands::admin_feedback::close(&id, &message, &request_key, json),
-                AdminFeedbackSubcommand::DirectClose {
-                    id,
-                    ack_message,
-                    resolution_message,
-                    request_key,
-                    json,
-                } => commands::admin_feedback::direct_close(
-                    &id,
-                    &ack_message,
-                    &resolution_message,
-                    &request_key,
-                    json,
-                ),
-            },
-        },
     }
 }
 
@@ -1140,43 +1061,33 @@ mod tests {
     use clap::Parser;
 
     #[test]
-    fn admin_feedback_all_is_explicit_and_conflicts_with_status() {
-        let default = Cli::try_parse_from(["easybooks", "admin", "feedback", "list"])
-            .expect("default feedback list should parse");
-        match default.command {
-            super::Command::Admin(cmd) => match cmd.command {
-                super::AdminSubcommand::Feedback(feedback) => match feedback.command {
-                    super::AdminFeedbackSubcommand::List { all, .. } => assert!(!all),
-                    _ => panic!("expected feedback list"),
-                },
-                _ => panic!("expected admin feedback"),
-            },
-            _ => panic!("expected admin command"),
+    fn private_admin_surface_is_not_compiled_into_the_public_cli() {
+        assert!(Cli::try_parse_from(["easybooks", "admin"]).is_err());
+        assert!(Cli::try_parse_from(["easybooks", "admin", "feedback", "list"]).is_err());
+        assert!(Cli::try_parse_from(["easybooks", "admin", "login", "--token-stdin"]).is_err());
+
+        let admin_route = ["/v1/", "admin/"].concat();
+        let admin_slot = ["admin", ".json"].concat();
+        let payload = super::plugin_cli_commands_payload().to_string();
+        assert!(
+            !payload.contains(&admin_route) && !payload.contains(&admin_slot),
+            "commands --json leaked admin surface"
+        );
+
+        fn check_help(cmd: &mut clap::Command, admin_route: &str, admin_slot: &str) {
+            let rendered = cmd.render_long_help().to_string();
+            assert!(
+                !rendered.contains(admin_route) && !rendered.contains(admin_slot),
+                "help for {} leaked admin surface: {rendered}",
+                cmd.get_name()
+            );
+            for sub in cmd.get_subcommands_mut() {
+                check_help(sub, admin_route, admin_slot);
+            }
         }
 
-        let all = Cli::try_parse_from(["easybooks", "admin", "feedback", "list", "--all"])
-            .expect("explicit all should parse");
-        match all.command {
-            super::Command::Admin(cmd) => match cmd.command {
-                super::AdminSubcommand::Feedback(feedback) => match feedback.command {
-                    super::AdminFeedbackSubcommand::List { all, .. } => assert!(all),
-                    _ => panic!("expected feedback list"),
-                },
-                _ => panic!("expected admin feedback"),
-            },
-            _ => panic!("expected admin command"),
-        }
-
-        assert!(Cli::try_parse_from([
-            "easybooks",
-            "admin",
-            "feedback",
-            "list",
-            "--all",
-            "--status",
-            "received",
-        ])
-        .is_err());
+        let mut root = <Cli as clap::CommandFactory>::command();
+        check_help(&mut root, &admin_route, &admin_slot);
     }
 
     #[test]

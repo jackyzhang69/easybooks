@@ -313,3 +313,13 @@ fn malformed_or_unrelated_catalogs_are_silent() {
         );
     }
 }
+
+#[test]
+fn quiet_notice_filter_excludes_pair_and_installer_catalog() {
+    use jz_plugin_lifecycle::update::is_quiet_command;
+    assert!(is_quiet_command(&["pair", "receive"]));
+    assert!(is_quiet_command(&["_installer-catalog"]));
+    assert!(!is_quiet_command(&["doctor", "--json"]));
+    assert!(!is_quiet_command(&["commands", "--json"]));
+    assert!(!is_quiet_command::<&str>(&[]));
+}

@@ -3,7 +3,7 @@
 //! `$HOME/.jackyzhang.app`, else `%USERPROFILE%\.jackyzhang.app`.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const PLATFORM_HOME_ENV: &str = "JACKYZHANG_APP_HOME";
 
@@ -18,6 +18,21 @@ pub fn platform_home() -> io::Result<PathBuf> {
     home_dir()
         .map(|home| home.join(".jackyzhang.app"))
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no home directory"))
+}
+
+/// `<home>/bin`: the unified user-plugins-only entry directory.
+pub fn bin_dir() -> io::Result<PathBuf> {
+    Ok(bin_dir_in(&platform_home()?))
+}
+
+/// `<home>/bin` under an explicit platform home path.
+pub fn bin_dir_in(home: &Path) -> PathBuf {
+    home.join("bin")
+}
+
+/// `<home>/bin/<plugin_id>[.exe]` under an explicit platform home path.
+pub fn plugin_bin_entry(home: &Path, plugin_id: &str) -> PathBuf {
+    bin_dir_in(home).join(crate::install::binary_file_name(plugin_id))
 }
 
 /// `<home>/plugins/<plugin_id>`: the canonical public package root.

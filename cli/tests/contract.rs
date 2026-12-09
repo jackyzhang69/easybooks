@@ -303,16 +303,402 @@ fn gmail_record_defaults_source_system_to_gmail() {
     exchange.assert();
 }
 
+#[cfg(unix)]
+fn write_fake_anymail_script(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join(name);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).expect("create script parent");
+    }
+    std::fs::write(&path, body).expect("write script");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    path
+}
+
+#[cfg(unix)]
 #[test]
-fn gmail_sync_is_v1_stub() {
+fn gmail_sync_dry_run_parses_anymail_contract_without_posting() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let args_log = dir.path().join("anymail-args.txt");
+    let script = write_fake_anymail_script(
+        dir.path(),
+        "fake-anymail",
+        &format!(
+            r#"#!/bin/sh
+printf '%s\n' "$@" > "{}"
+cat <<'JSON'
+{{
+  "schema": "anymail.mail.receipt-candidates.v1",
+  "account_id": "rcic@gmail.com",
+  "backend": "gmail",
+  "query": "in:inbox receipt OR invoice",
+  "next_page_token": "tok-page-2",
+  "limits": {{
+    "max_candidates": 20,
+    "max_excerpt_bytes": 4096,
+    "max_attachment_bytes": 4194304,
+    "max_total_attachment_bytes": 8388608
+  }},
+  "candidates": [
+    {{
+      "message_id": "msg-rcpt-100",
+      "thread_id": "thr-100",
+      "sender": "Billing <billing@acme.example>",
+      "date": "2026-04-12",
+      "date_raw": "Sun, 12 Apr 2026 14:22:00 +0000",
+      "subject": "Acme Cloud Invoice #1042",
+      "text_excerpt": "Subtotal: $40.00\nTax: $2.50\nTotal Paid: $42.50\nThank you!",
+      "text_excerpt_truncated": false,
+      "attachments": [
+        {{
+          "index": 0,
+          "filename": "invoice-1042.pdf",
+          "content_type": "application/pdf",
+          "byte_length": 8,
+          "data_base64": "JVBERi0xLjQ="
+        }},
+        {{
+          "index": 1,
+          "filename": "huge.pdf",
+          "content_type": "application/pdf",
+          "byte_length": 9999999,
+          "omitted_reason": "exceeds_attachment_limit"
+        }},
+        {{
+          "index": 2,
+          "filename": "notes.txt",
+          "content_type": "text/plain",
+          "byte_length": 5,
+          "data_base64": "aGVsbG8="
+        }}
+      ]
+    }},
+    {{
+      "message_id": "msg-newsletter-101",
+      "thread_id": "thr-101",
+      "sender": "News <news@acme.example>",
+      "date": "2026-04-12",
+      "subject": "Monthly Product Updates",
+      "text_excerpt": "No charge in this email.",
+      "text_excerpt_truncated": false,
+      "attachments": []
+    }}
+  ]
+}}
+JSON
+"#,
+            args_log.display()
+        ),
+    );
+
     let (_home, mut cmd) = authed_home_cmd();
-    cmd.env("EASYBOOKS_API_URL", "http://127.0.0.1:9")
+    let assert = cmd
+        .env("EASYBOOKS_API_URL", "http://127.0.0.1:9")
+        .env("ANYMAIL_BIN", &script)
+        .args([
+            "gmail",
+            "sync",
+            "--account",
+            "rcic@gmail.com",
+            "--query",
+            "receipt OR invoice",
+            "--limit",
+            "10",
+            "--classification",
+            "business",
+            "--category",
+            "Software",
+            "--dry-run",
+        ])
+        .assert()
+        .success();
+
+    let out: serde_json::Value =
+        serde_json::from_slice(&assert.get_output().stdout).expect("valid JSON stdout");
+    assert_eq!(out["status"], "dry_run");
+    assert_eq!(out["source_system"], "gmail");
+    assert_eq!(out["account_id"], "rcic@gmail.com");
+    assert_eq!(out["fetched_candidates"], 2);
+    assert_eq!(out["recordable_candidates"], 1);
+    assert_eq!(out["next_page_token"], "tok-page-2");
+    assert_eq!(out["body"]["source_system"], "gmail");
+    assert_eq!(out["body"]["entries"][0]["source_id"], "msg-rcpt-100");
+    assert_eq!(out["body"]["entries"][0]["amount_cents"], 4250);
+    assert_eq!(out["body"]["entries"][0]["date"], "2026-04-12");
+    assert_eq!(out["body"]["entries"][0]["classification"], "business");
+    assert_eq!(out["body"]["entries"][0]["category_name"], "Software");
+    assert_eq!(out["skipped_candidates"].as_array().unwrap().len(), 1);
+    assert_eq!(out["skipped_candidates"][0]["reason"], "missing_amount");
+    assert_eq!(out["planned_attachments"].as_array().unwrap().len(), 1);
+    assert_eq!(out["planned_attachments"][0]["filename"], "invoice-1042.pdf");
+    assert_eq!(out["attachments_skipped"].as_array().unwrap().len(), 2);
+
+    let recorded_args = std::fs::read_to_string(&args_log).expect("read args log");
+    let args: Vec<&str> = recorded_args.lines().collect();
+    assert_eq!(
+        args,
+        vec![
+            "mail",
+            "receipt-candidates",
+            "--json",
+            "--account",
+            "rcic@gmail.com",
+            "--query",
+            "receipt OR invoice",
+            "--limit",
+            "10",
+        ]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn gmail_sync_apply_records_entries_hands_off_attachments_and_is_idempotent() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let script = write_fake_anymail_script(
+        dir.path(),
+        "fake-anymail",
+        r#"#!/bin/sh
+cat <<'JSON'
+{
+  "schema": "anymail.mail.receipt-candidates.v1",
+  "account_id": "rcic@gmail.com",
+  "backend": "gmail",
+  "query": "in:inbox receipt OR invoice",
+  "next_page_token": null,
+  "candidates": [
+    {
+      "message_id": "msg-rcpt-200",
+      "thread_id": "thr-200",
+      "sender": "billing@aws.example",
+      "date": "2026-05-01",
+      "subject": "AWS Invoice $89.95",
+      "text_excerpt": "Amount paid: $89.95 on 2026-05-01",
+      "text_excerpt_truncated": false,
+      "attachments": [
+        {
+          "index": 0,
+          "filename": "aws-may.pdf",
+          "content_type": "application/pdf",
+          "byte_length": 8,
+          "data_base64": "JVBERi0xLjQ="
+        }
+      ]
+    }
+  ]
+}
+JSON
+"#,
+    );
+
+    // Run 1: fresh ingest returns created transaction id; attachment is uploaded.
+    let mut accountd = mockito::Server::new();
+    let (exchange1, app_jwt) = mock_exchange(&mut accountd);
+    let app_bearer = format!("Bearer {app_jwt}");
+    let mut server = mockito::Server::new();
+    let ingest_mock = server
+        .mock("POST", "/api/integrations/ingest/transactions")
+        .match_header("authorization", app_bearer.as_str())
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(
+            r#"{
+                "status": "ok",
+                "created": 1,
+                "existing": 0,
+                "skipped": 0,
+                "processed": 1,
+                "transactions": [
+                    {
+                        "id": "txn_gmail_200",
+                        "source_system": "gmail",
+                        "source_id": "msg-rcpt-200"
+                    }
+                ]
+            }"#,
+        )
+        .create();
+    let receipt_mock = server
+        .mock("POST", "/api/integrations/transactions/txn_gmail_200/receipt")
+        .match_header("authorization", app_bearer.as_str())
+        .match_body(Matcher::JsonString(
+            r#"{"filename":"aws-may.pdf","content_type":"application/pdf","content_base64":"JVBERi0xLjQ="}"#
+                .to_string(),
+        ))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"ok":true,"receipt_url":"https://cdn.example/receipts/txn_gmail_200.pdf"}"#)
+        .create();
+
+    let (_home1, mut cmd1) = product_cmd(&server, &accountd);
+    let out1 = cmd1
+        .env("ANYMAIL_BIN", &script)
         .args(["gmail", "sync"])
         .assert()
+        .success();
+    let body1: serde_json::Value =
+        serde_json::from_slice(&out1.get_output().stdout).expect("valid JSON");
+    assert_eq!(body1["status"], "ok");
+    assert_eq!(body1["recordable_candidates"], 1);
+    assert_eq!(body1["ingest"]["created"], 1);
+    assert_eq!(body1["attachments_attached"].as_array().unwrap().len(), 1);
+    assert_eq!(body1["attachments_attached"][0]["transaction_id"], "txn_gmail_200");
+    assert_eq!(
+        body1["attachments_attached"][0]["receipt_url"],
+        "https://cdn.example/receipts/txn_gmail_200.pdf"
+    );
+    ingest_mock.assert();
+    receipt_mock.assert();
+    exchange1.assert();
+
+    // Run 2 (idempotent re-sync): backend reports existing=1 without inline IDs,
+    // fallback tx list reports receipt_url already set -> no duplicate receipt upload!
+    let mut accountd2 = mockito::Server::new();
+    let (exchange2, app_jwt2) = mock_exchange(&mut accountd2);
+    let app_bearer2 = format!("Bearer {app_jwt2}");
+    let mut server2 = mockito::Server::new();
+    let ingest_rerun = server2
+        .mock("POST", "/api/integrations/ingest/transactions")
+        .match_header("authorization", app_bearer2.as_str())
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"status":"ok","created":0,"existing":1,"skipped":0,"processed":1}"#)
+        .create();
+    let list_mock = server2
+        .mock("GET", "/api/integrations/transactions")
+        .match_query(Matcher::Any)
+        .match_header("authorization", app_bearer2.as_str())
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(
+            r#"{
+                "transactions": [
+                    {
+                        "id": "txn_gmail_200",
+                        "source_system": "gmail",
+                        "source_id": "msg-rcpt-200",
+                        "receipt_url": "https://cdn.example/receipts/txn_gmail_200.pdf"
+                    }
+                ]
+            }"#,
+        )
+        .create();
+    let no_dup_upload = server2
+        .mock("POST", "/api/integrations/transactions/txn_gmail_200/receipt")
+        .expect(0)
+        .create();
+
+    let (_home2, mut cmd2) = product_cmd(&server2, &accountd2);
+    let out2 = cmd2
+        .env("ANYMAIL_BIN", &script)
+        .args(["gmail", "sync"])
+        .assert()
+        .success();
+    let body2: serde_json::Value =
+        serde_json::from_slice(&out2.get_output().stdout).expect("valid JSON");
+    assert_eq!(body2["status"], "ok");
+    assert_eq!(body2["ingest"]["existing"], 1);
+    assert_eq!(body2["attachments_attached"].as_array().unwrap().len(), 0);
+    assert_eq!(body2["attachments_skipped"][0]["reason"], "already_attached");
+    ingest_rerun.assert();
+    list_mock.assert();
+    no_dup_upload.assert();
+    exchange2.assert();
+}
+
+#[cfg(unix)]
+#[test]
+fn gmail_sync_resolves_canonical_bin_and_current_package_fallbacks() {
+    let Some(plat) = easybooks_cli::bootstrap::current_platform() else {
+        return;
+    };
+    let (home, mut cmd_fallback) = authed_home_cmd();
+    let app_home = home.path().join(".jackyzhang.app");
+    let current_anymail = app_home
+        .join("plugins")
+        .join("anymail")
+        .join("current")
+        .join("bin")
+        .join(plat)
+        .join("anymail");
+    write_fake_anymail_script(
+        current_anymail.parent().unwrap(),
+        "anymail",
+        r#"#!/bin/sh
+printf '{"schema":"anymail.mail.receipt-candidates.v1","account_id":"fallback@gmail.com","backend":"gmail","query":"receipt","next_page_token":null,"candidates":[]}\n'
+"#,
+    );
+    cmd_fallback
+        .env_remove("ANYMAIL_BIN")
+        .env("EASYBOOKS_API_URL", "http://127.0.0.1:9")
+        .args(["gmail", "sync", "--dry-run"])
+        .assert()
         .success()
-        .stdout(predicate::str::contains(
-            r#""status": "not_implemented_v1""#,
-        ));
+        .stdout(predicate::str::contains("fallback@gmail.com"));
+
+    // Now install canonical <home>/bin/anymail and verify it takes precedence.
+    let canonical_anymail = app_home.join("bin").join("anymail");
+    write_fake_anymail_script(
+        canonical_anymail.parent().unwrap(),
+        "anymail",
+        r#"#!/bin/sh
+printf '{"schema":"anymail.mail.receipt-candidates.v1","account_id":"canonical@gmail.com","backend":"gmail","query":"receipt","next_page_token":null,"candidates":[]}\n'
+"#,
+    );
+    easybooks()
+        .env("HOME", home.path())
+        .env("JACKYZHANG_APP_HOME", &app_home)
+        .env_remove("ANYMAIL_BIN")
+        .env("EASYBOOKS_API_URL", "http://127.0.0.1:9")
+        .args(["gmail", "sync", "--dry-run"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("canonical@gmail.com"));
+}
+
+#[cfg(unix)]
+#[test]
+fn gmail_sync_failure_handling_covers_missing_bin_nonzero_exit_and_bad_schema() {
+    // 1. Missing anymail binary in isolated home
+    let (_home, mut missing_cmd) = authed_home_cmd();
+    missing_cmd
+        .env_remove("ANYMAIL_BIN")
+        .env("EASYBOOKS_API_URL", "http://127.0.0.1:9")
+        .args(["gmail", "sync"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("anymail binary not found"));
+
+    // 2. Non-zero exit from anymail
+    let dir = tempfile::tempdir().expect("tempdir");
+    let failing_script = write_fake_anymail_script(
+        dir.path(),
+        "anymail-fail",
+        "#!/bin/sh\necho 'no active Gmail account found' >&2\nexit 1\n",
+    );
+    let (_home2, mut fail_cmd) = authed_home_cmd();
+    fail_cmd
+        .env("ANYMAIL_BIN", &failing_script)
+        .env("EASYBOOKS_API_URL", "http://127.0.0.1:9")
+        .args(["gmail", "sync"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("anymail receipt-candidates failed"));
+
+    // 3. Unexpected schema from anymail
+    let bad_schema_script = write_fake_anymail_script(
+        dir.path(),
+        "anymail-bad-schema",
+        "#!/bin/sh\nprintf '{\"schema\":\"wrong.v0\",\"candidates\":[]}\\n'\n",
+    );
+    let (_home3, mut schema_cmd) = authed_home_cmd();
+    schema_cmd
+        .env("ANYMAIL_BIN", &bad_schema_script)
+        .env("EASYBOOKS_API_URL", "http://127.0.0.1:9")
+        .args(["gmail", "sync"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("unexpected anymail schema"));
 }
 
 #[test]
@@ -367,7 +753,16 @@ fn login_writes_config_and_masks_key() {
         .join("user.json");
     assert!(slot.is_file(), "shared user.json should be written");
     let slot_raw = std::fs::read_to_string(&slot).expect("read user.json");
-    assert!(slot_raw.contains("jz_super_secret_value"));
+    assert!(slot_raw.contains("jz-sealed-v1"), "expected sealed slot: {slot_raw}");
+    assert!(!slot_raw.contains("jz_super_secret_value"));
+    let hw_uuid = jz_plugin_common::machine::resolve_hardware_uuid_in(
+        &home.path().join(".jackyzhang.app"),
+    )
+    .expect("resolve hardware uuid");
+    assert_eq!(
+        jz_plugin_common::machine::unseal_token(&hw_uuid, slot_raw.as_bytes()).as_deref(),
+        Some("jz_super_secret_value")
+    );
     let cfg = runtime_config_path(home.path());
     assert!(cfg.is_file(), "runtime config.json should be written");
     let cfg_raw = std::fs::read_to_string(&cfg).expect("read runtime config");
@@ -430,7 +825,16 @@ fn loads_legacy_easybooks_home_and_migrates_to_unified_runtime() {
         .join("token")
         .join("user.json");
     let slot_raw = std::fs::read_to_string(&slot).expect("read migrated user.json");
-    assert!(slot_raw.contains("jz_legacy_migrated_token"));
+    assert!(slot_raw.contains("jz-sealed-v1"), "expected sealed slot: {slot_raw}");
+    assert!(!slot_raw.contains("jz_legacy_migrated_token"));
+    let hw_uuid = jz_plugin_common::machine::resolve_hardware_uuid_in(
+        &home.path().join(".jackyzhang.app"),
+    )
+    .expect("resolve hardware uuid");
+    assert_eq!(
+        jz_plugin_common::machine::unseal_token(&hw_uuid, slot_raw.as_bytes()).as_deref(),
+        Some("jz_legacy_migrated_token")
+    );
 }
 
 #[test]
@@ -1436,7 +1840,16 @@ fn login_credentials_stdin_connects_and_persists_token() {
         .join("token")
         .join("user.json");
     let slot_raw = std::fs::read_to_string(&slot).expect("user.json written");
-    assert!(slot_raw.contains("jz_created_durable_token_abc"));
+    assert!(slot_raw.contains("jz-sealed-v1"), "expected sealed slot: {slot_raw}");
+    assert!(!slot_raw.contains("jz_created_durable_token_abc"));
+    let hw_uuid = jz_plugin_common::machine::resolve_hardware_uuid_in(
+        &home.path().join(".jackyzhang.app"),
+    )
+    .expect("resolve hardware uuid");
+    assert_eq!(
+        jz_plugin_common::machine::unseal_token(&hw_uuid, slot_raw.as_bytes()).as_deref(),
+        Some("jz_created_durable_token_abc")
+    );
     assert_eq!(persisted_base_url(home.path()), "http://192.168.1.69:8310");
 }
 
@@ -1497,4 +1910,47 @@ fn login_confirm_stdin_redeems_confirmation_token() {
         .stdout(predicate::str::contains(r#""kind": "email_confirmed""#));
 
     confirm_mock.assert();
+}
+
+#[test]
+fn cli_surface_and_compiled_binary_contain_no_admin_references() {
+    let admin_route = ["/v1/", "admin/"].concat();
+    let admin_slot = ["admin", ".json"].concat();
+
+    // Admin subcommand must not exist at all.
+    easybooks().args(["admin"]).assert().failure();
+    easybooks()
+        .args(["admin", "feedback", "list"])
+        .assert()
+        .failure();
+
+    // Help and commands --json must not mention admin routes or admin.json.
+    for args in [vec!["--help"], vec!["commands", "--json"]] {
+        let output = easybooks().args(&args).output().expect("run easybooks");
+        assert!(output.status.success(), "easybooks {args:?} failed");
+        let combined = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            !combined.contains(&admin_route),
+            "easybooks {args:?} leaked admin route"
+        );
+        assert!(
+            !combined.contains(&admin_slot),
+            "easybooks {args:?} leaked admin token slot"
+        );
+    }
+
+    // Compiled easybooks binary must contain zero /v1/admin/ or admin.json bytes.
+    let bin_path = assert_cmd::cargo::cargo_bin("easybooks");
+    let bytes = std::fs::read(&bin_path).expect("read compiled easybooks binary");
+    for needle in [admin_route.as_bytes(), admin_slot.as_bytes()] {
+        assert!(
+            !bytes.windows(needle.len()).any(|w| w == needle),
+            "compiled binary {} contains forbidden admin string",
+            bin_path.display()
+        );
+    }
 }

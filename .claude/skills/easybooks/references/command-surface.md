@@ -1,7 +1,7 @@
 <!-- generated-by: assert-skill-surface.py ; do not edit -->
 # easybooks command reference
 
-Generated from `easybooks commands --json` (version `0.5.30`). Every public command is listed.
+Generated from `easybooks commands --json` (version `0.5.31`). Every public command is listed.
 
 ## Global options
 
@@ -289,9 +289,19 @@ Record receipts and invoices that an agent extracted from Gmail (same as `tx imp
 
 ## `easybooks gmail sync`
 
-Placeholder that only reports that native Gmail sync is not available yet; changes nothing
+Fetch receipt candidates via canonical AnyMail and record them (with receipt attachments) idempotently; --dry-run previews without writing
 
-No arguments.
+| Argument | Kind | Required | Values | Meaning |
+|---|---|---|---|---|
+| `--account` | option | no |  | Optional AnyMail local account id (defaults to the sole active Gmail account in AnyMail) |
+| `--mailbox` | option | no |  | Mailbox or label scope forwarded to AnyMail (default: INBOX; ALL searches all Gmail) |
+| `--query` | option | no |  | Optional Gmail search query forwarded to AnyMail (default: receipt OR invoice) |
+| `--limit` | option | no |  | Maximum number of candidate messages to fetch (1..=50) |
+| `--page-token` | option | no |  | Opaque continuation token from a prior sync page |
+| `--classification` | option | no | `business`, `personal` | Optional default classification for extracted transactions |
+| `--category` | option | no |  | Optional default category name for extracted transactions |
+| `--dry-run` | flag | no |  | Preview extracted entries and planned attachments without writing to EasyBooks |
+| `--no-attachments` | flag | no |  | Skip uploading candidate receipt attachments after recording transactions |
 
 ## `easybooks rules list`
 
