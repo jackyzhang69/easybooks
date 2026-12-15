@@ -95,7 +95,7 @@ fn truncate(mut value: String, cap: usize) -> String {
 /// replacement (`token=[redacted]` → `token=[`), so comparison happens after
 /// truncation, and iterations are bounded. Without a fixed point the value is
 /// dropped (empty) rather than ever emitting text that still scrubs.
-pub(super) fn text(input: &str, cap: usize) -> String {
+pub(crate) fn text(input: &str, cap: usize) -> String {
     let mut clean = truncate(scrub(input), cap);
     for _ in 0..8 {
         let next = truncate(scrub(&clean), cap);

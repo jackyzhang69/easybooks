@@ -49,6 +49,15 @@ pub enum TellJackyError {
     Home(#[from] io::Error),
     #[error("local feedback mirror failed: {0}")]
     Mirror(String),
+    #[error("diagnostic upload failed: {0}")]
+    Diagnostic(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FlushSummary {
+    pub attempted: usize,
+    pub delivered: usize,
+    pub remaining: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -63,6 +72,14 @@ struct MirrorEntry {
     delivery: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     created_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    idempotency_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    client_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<Value>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -190,11 +207,215 @@ fn mirror_local(
         status: Some("received".to_string()),
         delivery: delivery.to_string(),
         created_at: Some(chrono::Utc::now().timestamp()),
+        idempotency_key: Some(draft.idempotency_key.clone()),
+        client_version: Some(draft.client_version.clone()),
+        url: draft.url.clone(),
+        context: draft.context.clone(),
     });
     let bytes = serde_json::to_vec_pretty(&store)
         .map_err(|error| TellJackyError::Mirror(error.to_string()))?;
     home::write_private_file(&path, &bytes).map_err(TellJackyError::Home)?;
     Ok(())
+}
+
+/// Retry any locally mirrored feedback items (`delivery == "local_mirror"`)
+/// against `accountd`, updating delivered entries in place.
+pub fn flush_local_mirror(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+) -> Result<FlushSummary, TellJackyError> {
+    flush_local_mirror_via(identity, accountd_base, |url, body| {
+        auth::post_product_json(identity, accountd_base, url, body)
+    })
+}
+
+#[cfg(feature = "device-proof")]
+pub fn flush_local_mirror_with_device(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+    key: &crate::device_proof::DeviceKey,
+) -> Result<FlushSummary, TellJackyError> {
+    flush_local_mirror_via(identity, accountd_base, |url, body| {
+        crate::device_proof::send(identity, accountd_base, key, "POST", url, Some(body))
+            .map_err(crate::device_proof::into_auth_error)
+    })
+}
+
+fn flush_local_mirror_via<F>(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+    post: F,
+) -> Result<FlushSummary, TellJackyError>
+where
+    F: Fn(&str, &Value) -> Result<crate::http::Response<Value>, AuthError>,
+{
+    let home = Home::resolve()?;
+    let path = home.feedback_mirror_path(identity.plugin_id);
+    let mut store = load_mirror(&path).map_err(TellJackyError::Home)?;
+    let base = accountd_base.trim_end_matches('/');
+    let url = format!("{base}/v1/products/{}/feedback", identity.plugin_id);
+
+    let mut summary = FlushSummary {
+        attempted: 0,
+        delivered: 0,
+        remaining: 0,
+    };
+
+    for entry in &mut store.items {
+        if entry.delivery != "local_mirror" {
+            continue;
+        }
+        summary.attempted += 1;
+        let idem = entry
+            .idempotency_key
+            .clone()
+            .filter(|k| !k.trim().is_empty())
+            .or_else(|| entry.id.strip_prefix("local-").map(str::to_string));
+        let Some(idem) = idem.filter(|k| !k.trim().is_empty()) else {
+            summary.remaining += 1;
+            continue;
+        };
+        let context = entry.context.clone().unwrap_or_else(|| {
+            json!({
+                "product": identity.plugin_id,
+                "plugin_id": identity.plugin_id,
+                "source": format!("{}-cli", identity.plugin_id),
+            })
+        });
+        let mut body = json!({
+            "type": entry.kind,
+            "title": entry.title,
+            "description": entry.description,
+            "idempotency_key": idem,
+            "context": context,
+            "product": identity.plugin_id,
+        });
+        if let Some(cv) = entry.client_version.as_deref().filter(|s| !s.is_empty()) {
+            body["client_version"] = json!(cv);
+        }
+        if let Some(u) = entry.url.as_deref().filter(|s| !s.is_empty()) {
+            body["url"] = json!(u);
+        }
+        match post(&url, &body) {
+            Ok(resp) => {
+                if let Some(id) = resp
+                    .body
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .filter(|id| !id.is_empty())
+                {
+                    entry.id = id.to_string();
+                    entry.delivery = "accountd".to_string();
+                    entry.idempotency_key = Some(idem);
+                    summary.delivered += 1;
+                } else {
+                    summary.remaining += 1;
+                }
+            }
+            Err(_) => {
+                summary.remaining += 1;
+            }
+        }
+    }
+
+    if summary.delivered > 0 {
+        home.ensure_plugin_runtime(identity.plugin_id)?;
+        let bytes = serde_json::to_vec_pretty(&store)
+            .map_err(|error| TellJackyError::Mirror(error.to_string()))?;
+        home::write_private_file(&path, &bytes).map_err(TellJackyError::Home)?;
+    }
+
+    Ok(summary)
+}
+
+/// Upload a confirmed, locally scrubbed diagnostic stack trace for an existing
+/// Tell Jacky feedback ticket. Fails closed when `confirmed == false`, when
+/// content exceeds 64 KiB, or when scrubbed content is empty.
+pub fn upload_diagnostic(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+    feedback_id: &str,
+    raw_content: &str,
+    confirmed: bool,
+) -> Result<String, TellJackyError> {
+    upload_diagnostic_via(
+        identity,
+        accountd_base,
+        feedback_id,
+        raw_content,
+        confirmed,
+        |url, body| auth::post_product_json(identity, accountd_base, url, body),
+    )
+}
+
+#[cfg(feature = "device-proof")]
+pub fn upload_diagnostic_with_device(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+    key: &crate::device_proof::DeviceKey,
+    feedback_id: &str,
+    raw_content: &str,
+    confirmed: bool,
+) -> Result<String, TellJackyError> {
+    upload_diagnostic_via(
+        identity,
+        accountd_base,
+        feedback_id,
+        raw_content,
+        confirmed,
+        |url, body| {
+            crate::device_proof::send(identity, accountd_base, key, "POST", url, Some(body))
+                .map_err(crate::device_proof::into_auth_error)
+        },
+    )
+}
+
+fn upload_diagnostic_via<F>(
+    identity: &PluginIdentity,
+    accountd_base: &str,
+    feedback_id: &str,
+    raw_content: &str,
+    confirmed: bool,
+    post: F,
+) -> Result<String, TellJackyError>
+where
+    F: Fn(&str, &Value) -> Result<crate::http::Response<Value>, AuthError>,
+{
+    if !confirmed {
+        return Err(TellJackyError::Diagnostic(
+            "explicit user confirmation is required".into(),
+        ));
+    }
+    let fid = feedback_id.trim();
+    if fid.is_empty() {
+        return Err(TellJackyError::Diagnostic("feedback_id is required".into()));
+    }
+    if raw_content.len() > 65_536 {
+        return Err(TellJackyError::Diagnostic(
+            "diagnostic content exceeds 64 KiB limit".into(),
+        ));
+    }
+    let scrubbed = crate::signals::diagnostics::scrub_text(raw_content, 65_536);
+    if scrubbed.trim().is_empty() {
+        return Err(TellJackyError::Diagnostic(
+            "diagnostic content is empty after scrubbing".into(),
+        ));
+    }
+    let base = accountd_base.trim_end_matches('/');
+    let url = format!("{base}/v1/products/{}/feedback/{fid}/diagnostic", identity.plugin_id);
+    let body = json!({
+        "content": scrubbed,
+        "confirmed": true,
+    });
+    let resp = post(&url, &body)?;
+    resp.body
+        .get("attachment_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| {
+            TellJackyError::Diagnostic("accountd response missing attachment_id".into())
+        })
 }
 
 fn load_mirror(path: &std::path::Path) -> Result<MirrorStore, io::Error> {
@@ -318,6 +539,104 @@ mod tests {
             let outcome = submit(&IDENTITY, "http://127.0.0.1:1", draft()).unwrap();
             assert!(matches!(outcome, FeedbackOutcome::LocalMirrorOnly { .. }));
             assert!(!matches!(outcome, FeedbackOutcome::Delivered { .. }));
+        });
+    }
+
+    #[test]
+    fn flush_local_mirror_retries_legacy_and_new_entries() {
+        test_env::with_home("jz_tell_jacky", |_tmp, mut server| {
+            let home = Home::resolve().unwrap();
+            home.ensure_plugin_runtime("anydoc").unwrap();
+            let path = home.feedback_mirror_path("anydoc");
+            // Legacy entry omits idempotency_key/client_version/url/context.
+            let legacy_json = r#"{
+  "items": [
+    {
+      "id": "local-legacy-idem-1",
+      "type": "bug-report",
+      "title": "legacy offline report",
+      "description": "failed offline",
+      "status": "received",
+      "delivery": "local_mirror",
+      "created_at": 1700000000
+    }
+  ]
+}"#;
+            home::write_private_file(&path, legacy_json.as_bytes()).unwrap();
+
+            let issuer = server.url();
+            let jwt = auth_test_jwt("anydoc", &issuer);
+            server
+                .mock("POST", "/v1/token/exchange")
+                .with_status(200)
+                .with_body(format!(r#"{{"access_token":"{jwt}"}}"#))
+                .create();
+            let fb_mock = server
+                .mock("POST", "/v1/products/anydoc/feedback")
+                .with_status(201)
+                .with_body(r#"{"id":"fb_flushed_1","status":"received"}"#)
+                .create();
+
+            let summary = flush_local_mirror(&IDENTITY, &issuer).unwrap();
+            fb_mock.assert();
+            assert_eq!(
+                summary,
+                FlushSummary {
+                    attempted: 1,
+                    delivered: 1,
+                    remaining: 0,
+                }
+            );
+            let store = load_mirror(&path).unwrap();
+            assert_eq!(store.items[0].id, "fb_flushed_1");
+            assert_eq!(store.items[0].delivery, "accountd");
+            assert_eq!(
+                store.items[0].idempotency_key.as_deref(),
+                Some("legacy-idem-1")
+            );
+        });
+    }
+
+    #[test]
+    fn upload_diagnostic_validates_scrubs_and_posts() {
+        test_env::with_home("jz_tell_jacky", |_tmp, mut server| {
+            let issuer = server.url();
+            // Fails closed without user confirmation.
+            let err = upload_diagnostic(&IDENTITY, &issuer, "fb_1", "panic trace", false)
+                .unwrap_err();
+            assert!(matches!(err, TellJackyError::Diagnostic(_)));
+
+            // Rejects >64 KiB payload.
+            let huge = "a".repeat(65_537);
+            let err = upload_diagnostic(&IDENTITY, &issuer, "fb_1", &huge, true).unwrap_err();
+            assert!(matches!(err, TellJackyError::Diagnostic(_)));
+
+            let jwt = auth_test_jwt("anydoc", &issuer);
+            server
+                .mock("POST", "/v1/token/exchange")
+                .with_status(200)
+                .with_body(format!(r#"{{"access_token":"{jwt}"}}"#))
+                .create();
+            let diag_mock = server
+                .mock("POST", "/v1/products/anydoc/feedback/fb_1/diagnostic")
+                .match_body(mockito::Matcher::PartialJson(json!({
+                    "confirmed": true,
+                    "content": "crash at ~/app.rs token=[redacted]",
+                })))
+                .with_status(201)
+                .with_body(r#"{"attachment_id":"att-123"}"#)
+                .create();
+
+            let att = upload_diagnostic(
+                &IDENTITY,
+                &issuer,
+                "fb_1",
+                "crash at /Users/alice/app.rs token=jz_secret_value",
+                true,
+            )
+            .unwrap();
+            diag_mock.assert();
+            assert_eq!(att, "att-123");
         });
     }
 }

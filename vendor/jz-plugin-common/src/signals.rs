@@ -8,8 +8,10 @@ use serde::Serialize;
 use std::collections::HashMap;
 use thiserror::Error;
 
-mod diagnostics;
-pub use diagnostics::{ClientMetadata, Step, StepRecorder, Steps};
+pub(crate) mod diagnostics;
+pub use diagnostics::{
+    format_panic_info, runtime_error_event, ClientMetadata, Step, StepRecorder, Steps,
+};
 
 #[derive(Debug, Clone)]
 pub struct Event {
@@ -272,5 +274,33 @@ mod tests {
                 SignalsError::Http(HttpError::Status { code: 503, .. })
             ));
         });
+    }
+
+    #[test]
+    fn runtime_error_event_scrubs_and_matches_schema() {
+        let ev = runtime_error_event(
+            "anyform",
+            "550e8400-e29b-41d4-a716-446655440000",
+            "desktop",
+            "tauri_main",
+            "E_PANIC",
+            "boom at /Users/alice/main.rs token=jz_secret1234",
+            Some("stack in /Users/alice/lib.rs"),
+            "0.4.2",
+        );
+        let value = serde_json::to_value(&ev).unwrap();
+        assert_eq!(value["event_name"], "runtime_error");
+        assert_eq!(value["event_version"], 1);
+        assert_eq!(value["outcome"], "failed");
+        assert_eq!(value["error_code"], "E_PANIC");
+        assert_eq!(value["app_version"], "0.4.2");
+        assert_eq!(value["properties"]["surface"], "desktop");
+        assert_eq!(value["properties"]["component"], "tauri_main");
+        assert_eq!(value["properties"]["failure_owner"], "service");
+        let msg = value["properties"]["error_message"].as_str().unwrap();
+        assert!(!msg.contains("/Users/alice"));
+        assert!(!msg.contains("jz_secret1234"));
+        let stack = value["properties"]["error_stack"].as_str().unwrap();
+        assert!(!stack.contains("/Users/alice"));
     }
 }

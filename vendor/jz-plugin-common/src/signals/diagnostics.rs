@@ -225,6 +225,71 @@ impl Event {
     }
 }
 
+pub(crate) fn scrub_text(input: &str, cap: usize) -> String {
+    text(input, cap)
+}
+
+/// Build a scrubbed `runtime_error` v1 event matching `accountd`'s schema.
+#[allow(clippy::too_many_arguments)]
+pub fn runtime_error_event(
+    plugin_id: &str,
+    platform_user_id: &str,
+    surface: &str,
+    component: &str,
+    error_code: &str,
+    error_message: &str,
+    error_stack: Option<&str>,
+    app_version: &str,
+) -> Event {
+    let mut ev = Event::new(
+        plugin_id,
+        "runtime_error",
+        platform_user_id,
+        format!("rt-{}", uuid::Uuid::new_v4()),
+    );
+    ev.outcome = Some("failed".to_string());
+    if !error_code.trim().is_empty() {
+        ev.error_code = Some(error_code.trim().to_string());
+    }
+    if !app_version.trim().is_empty() {
+        ev.app_version = Some(app_version.trim().to_string());
+    }
+    ev.properties
+        .insert("outcome".into(), Value::String("failed".into()));
+    ev.properties
+        .insert("surface".into(), Value::String(surface.into()));
+    ev.properties
+        .insert("component".into(), Value::String(component.into()));
+    ev.properties
+        .insert("failure_owner".into(), Value::String("service".into()));
+    let mut ev = ev
+        .with_metadata(ClientMetadata::detect(app_version))
+        .with_error_message(error_message);
+    if let Some(stack) = error_stack.filter(|s| !s.trim().is_empty()) {
+        ev = ev.with_error_stack(stack);
+    }
+    ev
+}
+
+/// Format and scrub a panic payload + backtrace for safe telemetry/logging.
+pub fn format_panic_info(info: &std::panic::PanicHookInfo<'_>) -> (String, String) {
+    let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = info.payload().downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "panic".to_string()
+    };
+    let loc = info
+        .location()
+        .map(|l| format!(" at {}:{}", l.file(), l.line()))
+        .unwrap_or_default();
+    let msg = text(&format!("{payload}{loc}"), 2048);
+    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let stack = text(&format!("panic{loc}\n{bt}"), 8192);
+    (msg, stack)
+}
+
 pub(super) fn properties(event: &Event) -> Cow<'_, HashMap<String, Value>> {
     if !event
         .properties
