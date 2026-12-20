@@ -1,3 +1,7 @@
+## 0.5.33
+
+- Sync shared platform feedback and diagnostics library (`jz-plugin-common` / `jz-plugin-lifecycle`). Same bookkeeping features as 0.5.32.
+
 ## 0.5.32
 
 - macOS binary Developer ID signed and notarized; Windows `easybooks.exe` Authenticode-signed (Azure Trusted Signing). Same features as 0.5.31.
