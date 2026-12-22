@@ -299,13 +299,19 @@ pub fn read_durable_token() -> Result<Option<String>, io::Error> {
                     format!("parse sealed user slot: {error}"),
                 )
             })?;
-        let hw_uuid = crate::machine::resolve_hardware_uuid_in(&home.platform)?;
-        let Some(unsealed) = crate::machine::unseal_user_slot(&hw_uuid, &sealed) else {
+        let ids = crate::machine::computer_ids_in(&home.platform)?;
+        let Some((unsealed, current)) = crate::machine::unseal_user_slot(&ids, &sealed) else {
             return Ok(None);
         };
         let token = unsealed.trim();
         if !is_valid_durable_token(token) {
             return Ok(None);
+        }
+        // Seal again for this computer, unless someone signed in since we read the slot.
+        if !current && fs::read_to_string(&path).is_ok_and(|now| now == raw) {
+            if let Ok(sealed_bytes) = crate::machine::seal_user_slot(&ids, token) {
+                let _ = write_private_file(&path, &sealed_bytes);
+            }
         }
         return Ok(Some(token.to_string()));
     }
@@ -324,8 +330,8 @@ pub fn read_durable_token() -> Result<Option<String>, io::Error> {
         return Ok(None);
     }
     // Backwards-compatible load-time migration from legacy plaintext user.json -> jz-sealed-v1.
-    if let Ok(hw_uuid) = crate::machine::resolve_hardware_uuid_in(&home.platform) {
-        if let Ok(sealed_bytes) = crate::machine::seal_user_slot(&hw_uuid, token) {
+    if let Ok(ids) = crate::machine::computer_ids_in(&home.platform) {
+        if let Ok(sealed_bytes) = crate::machine::seal_user_slot(&ids, token) {
             let _ = home.ensure_token_dir();
             let _ = write_private_file(&path, &sealed_bytes);
         }
@@ -346,8 +352,8 @@ pub fn write_durable_token(token: &str) -> Result<(), io::Error> {
     }
     let home = Home::resolve()?;
     home.ensure_token_dir()?;
-    let hw_uuid = crate::machine::resolve_hardware_uuid_in(&home.platform)?;
-    let bytes = crate::machine::seal_user_slot(&hw_uuid, token)?;
+    let ids = crate::machine::computer_ids_in(&home.platform)?;
+    let bytes = crate::machine::seal_user_slot(&ids, token)?;
     write_private_file(&home.user_token_path(), &bytes)
 }
 

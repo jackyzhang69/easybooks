@@ -1,3 +1,7 @@
+## 0.5.34
+
+- Meta Muse: the shared sign-in survives a Muse restart and a restart keeps the same device. Same bookkeeping features as 0.5.33.
+
 ## 0.5.33
 
 - Sync shared platform feedback and diagnostics library (`jz-plugin-common` / `jz-plugin-lifecycle`). Same bookkeeping features as 0.5.32.

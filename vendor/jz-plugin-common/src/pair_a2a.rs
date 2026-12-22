@@ -471,7 +471,18 @@ fn transport_http(
     auth.set_sensitive(true);
     let mut headers = HeaderMap::new();
     headers.insert(AUTHORIZATION, auth);
-    let http = reqwest::Client::builder()
+    // Same proxy policy as every other plugin HTTP path (crate::http): the
+    // environment only. OS proxy settings (Windows registry, macOS system
+    // configuration) are often stale after a proxy app stops and would make
+    // live support fail while account, update and feedback requests succeed.
+    let mut builder = reqwest::Client::builder().no_proxy();
+    if !crate::http::is_no_proxy(url.host_str().unwrap_or_default()) {
+        if let Some((_, proxy)) = crate::http::resolve_proxy_for_scheme(url.scheme()) {
+            builder = builder
+                .proxy(reqwest::Proxy::all(proxy).map_err(|_| ClientError::Initialization)?);
+        }
+    }
+    let http = builder
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(10))
         .default_headers(headers)
@@ -617,5 +628,90 @@ mod tests {
             .err()
             .expect("must reject");
         assert_eq!(error.to_string(), "invalid support authorization header");
+    }
+
+    /// Restores the per-user WinINET proxy values this test overwrites.
+    #[cfg(windows)]
+    struct InternetSettings(Vec<(&'static str, Option<String>)>);
+
+    #[cfg(windows)]
+    impl InternetSettings {
+        const KEY: &'static str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings";
+
+        fn reg(args: &[&str]) -> String {
+            let output = std::process::Command::new("reg").args(args).output().unwrap();
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        }
+
+        fn capture() -> Self {
+            Self(
+                ["ProxyEnable", "ProxyServer", "ProxyOverride"]
+                    .into_iter()
+                    .map(|name| {
+                        let line = Self::reg(&["query", Self::KEY, "/v", name]);
+                        let value = line
+                            .lines()
+                            .find(|l| l.trim_start().starts_with(name))
+                            .map(|l| l.trim_start().to_owned());
+                        (name, value)
+                    })
+                    .collect(),
+            )
+        }
+    }
+
+    #[cfg(windows)]
+    impl Drop for InternetSettings {
+        fn drop(&mut self) {
+            for (name, saved) in &self.0 {
+                match saved {
+                    Some(line) => {
+                        let mut parts = line.split_whitespace();
+                        let (_, kind) = (parts.next(), parts.next().unwrap());
+                        let data = parts.collect::<Vec<_>>().join(" ");
+                        let data = if kind == "REG_DWORD" {
+                            u32::from_str_radix(data.trim_start_matches("0x"), 16)
+                                .unwrap()
+                                .to_string()
+                        } else {
+                            data
+                        };
+                        Self::reg(&["add", Self::KEY, "/v", name, "/t", kind, "/d", &data, "/f"]);
+                    }
+                    None => {
+                        Self::reg(&["delete", Self::KEY, "/v", name, "/f"]);
+                    }
+                }
+            }
+        }
+    }
+
+    // A stale Windows system proxy (left behind by a stopped proxy app) must
+    // not break live support while the other AnyChat HTTP paths, which use
+    // only the environment proxy policy, still connect directly.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn ignores_windows_system_proxy_like_the_other_http_paths() {
+        let mut server = mockito::Server::new_async().await;
+        let denied = server
+            .mock("GET", "/.well-known/agent-card.json")
+            .with_status(401)
+            .create_async()
+            .await;
+        let _restore = InternetSettings::capture();
+        InternetSettings::reg(&["add", InternetSettings::KEY, "/v", "ProxyServer", "/t", "REG_SZ", "/d", "127.0.0.1:9", "/f"]);
+        InternetSettings::reg(&["add", InternetSettings::KEY, "/v", "ProxyEnable", "/t", "REG_DWORD", "/d", "1", "/f"]);
+        InternetSettings::reg(&["delete", InternetSettings::KEY, "/v", "ProxyOverride", "/f"]);
+        let client = SupportClient::new(
+            &server.url(),
+            "synthetic-auth",
+            "0123456789abcdef0123456789abcdef",
+        )
+        .unwrap();
+        assert!(matches!(
+            client.verify().await,
+            Err(ClientError::AuthorizationRejected)
+        ));
+        denied.assert_async().await;
     }
 }

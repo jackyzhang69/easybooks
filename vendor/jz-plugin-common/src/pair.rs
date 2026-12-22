@@ -11,9 +11,10 @@ use thiserror::Error;
 
 pub const MAX_MESSAGE_RUNES: usize = 2_000;
 /// Closed allowlist of official products registered for pair sessions.
-pub const SUPPORTED_PAIR_PRODUCTS: [&str; 12] = [
+pub const SUPPORTED_PAIR_PRODUCTS: [&str; 13] = [
     "anychat",
     "anyknow",
+    "anymatch",
     "anywrite",
     "anypdf",
     "anydoc",

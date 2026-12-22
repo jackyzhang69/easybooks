@@ -8,6 +8,10 @@
 //! HKDF-SHA256 (`salt = "jz-sealed-v1"`) from the normalized local hardware
 //! UUID. Sealing APIs are strictly fail-closed (`io::Result`) and NEVER seal
 //! against an ephemeral in-memory UUIDv4.
+//!
+//! A cloud assistant's computer (Meta Muse) is thrown away on every restart and
+//! keeps only the home folder; its OS id is the id of that one container. There
+//! the identity comes from the home folder instead ([`computer_ids_in`]).
 
 use crate::home;
 use aes_gcm::aead::{Aead, KeyInit};
@@ -48,7 +52,7 @@ pub struct MachineIdentity {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-struct SealedPayload {
+pub(crate) struct SealedPayload {
     v: u8,
     nonce: String,
     ct: String,
@@ -62,6 +66,21 @@ pub(crate) struct SealedUserSlot {
     pub slot: String,
     pub nonce: String,
     pub ct: String,
+    /// Only where the OS id does not last: the same token sealed to
+    /// [`ComputerIds::lasting`]. Plugins released before this ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<SealedPayload>,
+}
+
+/// What identifies this computer.
+///
+/// `lasting` stays the same for as long as the person keeps the computer.
+/// `passing` is set only where the OS id does not last; `lasting` then comes
+/// from the home folder, and `passing` is the OS id that plugins released
+/// before this seal to.
+pub(crate) struct ComputerIds {
+    pub lasting: String,
+    pub passing: Option<String>,
 }
 
 static CURRENT_MACHINE: OnceLock<MachineIdentity> = OnceLock::new();
@@ -88,10 +107,11 @@ fn detect_current_machine() -> MachineIdentity {
 /// Fail-closed hardware UUID resolution for sealing and identity derivation.
 ///
 /// Reads the OS hardware UUID, falling back to a persistent `fs4`-locked
-/// `<jz_home>/machine-id-fallback` (`0600`) file. Returns `Err` if neither
-/// source is available — NEVER falls back to an ephemeral UUIDv4.
+/// `<jz_home>/machine-id-fallback` (`0600`) file when there is none or it does
+/// not last. Returns `Err` if neither source is available — NEVER falls back
+/// to an ephemeral UUIDv4.
 pub fn resolve_hardware_uuid() -> io::Result<String> {
-    if let Some(uuid) = read_os_hardware_uuid() {
+    if let (Some(uuid), _) = split_os_id(read_os_hardware_uuid(), container_instance_id()) {
         return Ok(uuid);
     }
     let jz_home = home::platform_home()?;
@@ -101,10 +121,40 @@ pub fn resolve_hardware_uuid() -> io::Result<String> {
 /// Fail-closed hardware UUID resolution using an explicit `jz_home` directory
 /// for the persistent fallback file (never ephemeral UUIDv4).
 pub fn resolve_hardware_uuid_in(jz_home: &Path) -> io::Result<String> {
-    if let Some(uuid) = read_os_hardware_uuid() {
-        return Ok(uuid);
+    computer_ids_in(jz_home).map(|ids| ids.lasting)
+}
+
+/// [`ComputerIds`] with `jz_home` holding the persistent fallback file.
+pub(crate) fn computer_ids_in(jz_home: &Path) -> io::Result<ComputerIds> {
+    let (lasting, passing) = split_os_id(read_os_hardware_uuid(), container_instance_id());
+    let lasting = match lasting {
+        Some(uuid) => uuid,
+        None => load_or_create_fallback_uuid(jz_home)?,
+    };
+    Ok(ComputerIds { lasting, passing })
+}
+
+/// `(lasting, passing)`: the OS id lasts unless it is just the container's own id.
+fn split_os_id(
+    os_id: Option<String>,
+    container_id: Option<String>,
+) -> (Option<String>, Option<String>) {
+    let plain = |id: &str| id.trim().replace('-', "").to_ascii_lowercase();
+    match (os_id, container_id) {
+        (Some(os), Some(container)) if plain(&os) == plain(&container) => (None, Some(os)),
+        (os, _) => (os, None),
     }
-    load_or_create_fallback_uuid(jz_home)
+}
+
+/// The id a systemd container was started with. An image without its own takes it as
+/// `/etc/machine-id`, which then changes with every replacement. A permanent container
+/// can match too; it just uses the home folder's id as well.
+fn container_instance_id() -> Option<String> {
+    if cfg!(target_os = "linux") {
+        fs::read_to_string("/run/host/container-uuid").ok()
+    } else {
+        None
+    }
 }
 
 /// Fail-closed canonical machine identity (never falls back to an ephemeral UUIDv4).
@@ -589,8 +639,22 @@ pub fn unseal_token(hw_uuid: &str, bytes: &[u8]) -> Option<String> {
 }
 
 /// Seals the canonical `token/user.json` slot with `jz-sealed-v1` envelope metadata.
-pub(crate) fn seal_user_slot(hw_uuid: &str, token: &str) -> io::Result<Vec<u8>> {
-    let (nonce, ct) = encrypt_raw(hw_uuid, SEAL_INFO_USER_TOKEN, token)?;
+/// Where the OS id does not last the token is sealed twice: to the OS id for plugins
+/// that know nothing else, and to the lasting id so it still opens after a restart.
+pub(crate) fn seal_user_slot(ids: &ComputerIds, token: &str) -> io::Result<Vec<u8>> {
+    let os_id = ids.passing.as_deref().unwrap_or(&ids.lasting);
+    let (nonce, ct) = encrypt_raw(os_id, SEAL_INFO_USER_TOKEN, token)?;
+    let home = match ids.passing {
+        Some(_) => {
+            let (nonce, ct) = encrypt_raw(&ids.lasting, SEAL_INFO_USER_TOKEN, token)?;
+            Some(SealedPayload {
+                v: SEAL_VERSION,
+                nonce,
+                ct,
+            })
+        }
+        None => None,
+    };
     let payload = SealedUserSlot {
         v: SEAL_VERSION,
         format: SEAL_FORMAT.to_string(),
@@ -598,6 +662,7 @@ pub(crate) fn seal_user_slot(hw_uuid: &str, token: &str) -> io::Result<Vec<u8>> 
         slot: "user".to_string(),
         nonce,
         ct,
+        home,
     };
     let mut encoded = serde_json::to_vec(&payload)
         .map_err(|e| io::Error::new(ErrorKind::InvalidData, format!("encode sealed user slot: {e}")))?;
@@ -605,8 +670,10 @@ pub(crate) fn seal_user_slot(hw_uuid: &str, token: &str) -> io::Result<Vec<u8>> 
     Ok(encoded)
 }
 
-/// Unseals a `SealedUserSlot` previously created by [`seal_user_slot`].
-pub(crate) fn unseal_user_slot(hw_uuid: &str, slot: &SealedUserSlot) -> Option<String> {
+/// Unseals a `SealedUserSlot` created by [`seal_user_slot`], here or by an older plugin.
+/// The flag is false when the slot should be sealed again: an older plugin wrote it,
+/// or the computer it was written on is gone.
+pub(crate) fn unseal_user_slot(ids: &ComputerIds, slot: &SealedUserSlot) -> Option<(String, bool)> {
     if slot.v != SEAL_VERSION
         || slot.format != SEAL_FORMAT
         || slot.credential_kind != "user"
@@ -614,7 +681,17 @@ pub(crate) fn unseal_user_slot(hw_uuid: &str, slot: &SealedUserSlot) -> Option<S
     {
         return None;
     }
-    decrypt_raw(hw_uuid, SEAL_INFO_USER_TOKEN, &slot.nonce, &slot.ct)
+    let os_id = ids.passing.as_deref().unwrap_or(&ids.lasting);
+    let here = decrypt_raw(os_id, SEAL_INFO_USER_TOKEN, &slot.nonce, &slot.ct);
+    if ids.passing.is_none() {
+        return here.map(|token| (token, true));
+    }
+    let kept = slot
+        .home
+        .as_ref()
+        .and_then(|seal| decrypt_raw(&ids.lasting, SEAL_INFO_USER_TOKEN, &seal.nonce, &seal.ct));
+    let current = here.is_some() && kept.is_some();
+    here.or(kept).map(|token| (token, current))
 }
 
 /// Path to a desktop-app sealed token file inside `<jz_home>/desktop/<filename>`.
@@ -818,6 +895,73 @@ mod tests {
         assert!(seal_token("   ", token).is_err());
         assert!(seal_token(TEST_HW_UUID, "").is_err());
         assert_eq!(unseal_token(TEST_HW_UUID, b"not-json"), None);
+    }
+
+    #[test]
+    fn only_a_container_s_own_id_counts_as_passing() {
+        let s = |v: &str| Some(v.to_string());
+        let id = "f1be8dc0d09e49b89e8ed0451b8800e3";
+        // An ordinary computer, and one inside a container that kept its own id.
+        assert_eq!(split_os_id(s(id), None), (s(id), None));
+        assert_eq!(split_os_id(s(id), s("0b6f3c2e-8f61-4c4b-9a43-5d7c1a2e9f10")), (s(id), None));
+        // The container handed its own id to the OS, dashed or not.
+        for container in ["f1be8dc0-d09e-49b8-9e8e-d0451b8800e3\n", "F1BE8DC0D09E49B89E8ED0451B8800E3"] {
+            assert_eq!(split_os_id(s(id), s(container)), (None, s(id)));
+        }
+        assert_eq!(split_os_id(None, s(id)), (None, None));
+    }
+
+    /// What a plugin released before `home` existed does with the slot.
+    fn older_plugin_opens(os_id: &str, bytes: &[u8]) -> Option<String> {
+        let slot: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+        assert_eq!(slot["format"], SEAL_FORMAT);
+        decrypt_raw(
+            os_id,
+            SEAL_INFO_USER_TOKEN,
+            slot["nonce"].as_str().unwrap(),
+            slot["ct"].as_str().unwrap(),
+        )
+    }
+
+    #[test]
+    fn a_sign_in_survives_the_cloud_computer_being_replaced() {
+        let on = |computer: &str| ComputerIds {
+            lasting: "home-folder-id".to_string(),
+            passing: Some(computer.to_string()),
+        };
+        let open = |ids: &ComputerIds, bytes: &[u8]| {
+            unseal_user_slot(ids, &serde_json::from_slice(bytes).unwrap())
+        };
+        let token = "jz_example_token_000000000000000000";
+        let found = |current: bool| Some((token.to_string(), current));
+
+        let first = seal_user_slot(&on("computer-a"), token).unwrap();
+        assert!(!String::from_utf8_lossy(&first).contains(token));
+        assert_eq!(open(&on("computer-a"), &first), found(true));
+        assert_eq!(older_plugin_opens("computer-a", &first).as_deref(), Some(token));
+
+        // Replaced: still signed in, and sealing again brings the older plugins back too.
+        assert_eq!(older_plugin_opens("computer-b", &first), None);
+        assert_eq!(open(&on("computer-b"), &first), found(false));
+        let second = seal_user_slot(&on("computer-b"), token).unwrap();
+        assert_eq!(open(&on("computer-b"), &second), found(true));
+        assert_eq!(older_plugin_opens("computer-b", &second).as_deref(), Some(token));
+
+        // An older plugin signs in on this computer: we take it over and seal it to last.
+        let older = ComputerIds { lasting: "computer-b".to_string(), passing: None };
+        let by_older = seal_user_slot(&older, token).unwrap();
+        assert!(!String::from_utf8_lossy(&by_older).contains("\"home\""));
+        assert_eq!(open(&on("computer-b"), &by_older), found(false));
+
+        // Another person's home folder opens nothing, on any computer.
+        let stranger = ComputerIds {
+            lasting: "another-home".to_string(),
+            passing: Some("computer-c".to_string()),
+        };
+        assert_eq!(open(&stranger, &second), None);
+        // An ordinary computer never opens a slot through the extra seal.
+        let copied = ComputerIds { lasting: "home-folder-id".to_string(), passing: None };
+        assert_eq!(open(&copied, &second), None);
     }
 
     #[test]

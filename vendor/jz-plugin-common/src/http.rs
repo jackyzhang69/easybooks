@@ -96,7 +96,7 @@ pub fn is_no_proxy(host: &str) -> bool {
 /// - Empty string values are treated as unset.
 ///
 /// Returns Option<(env_var_name, proxy_url)>.
-fn resolve_proxy_for_scheme(scheme: &str) -> Option<(&'static str, String)> {
+pub(crate) fn resolve_proxy_for_scheme(scheme: &str) -> Option<(&'static str, String)> {
     let candidates: &[&'static str] = match scheme {
         "https" => &["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"],
         "http" => &["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"],
